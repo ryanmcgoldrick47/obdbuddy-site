@@ -996,30 +996,50 @@
     try { await navigator.clipboard.writeText(url); say('Copied a link to “' + f.name + '”. Anyone who opens it gets the face in Face Studio.'); }
     catch (e) { say('Copy this link: ' + url); }
   });
-  // Publishing: this version keeps published faces in this browser. The shared gallery's API is in docs/gallery-api.md.
-  const gallery = {
-    list() { return store.get('gallery', []); },
-    publish(f, by, about) {
-      const list = this.list(), item = { id: newId(), date: new Date().toISOString(), face: F.cleanFace(Object.assign({}, f, { author: by || undefined, about: about || f.about })) };
-      list.unshift(item);
-      return store.set('gallery', list.slice(0, 60)) ? item : null;
-    },
-    remove(id) { store.set('gallery', this.list().filter((x) => x.id !== id)); }
+  // Publishing to the shared gallery (obdbuddy.app/api, written up in docs/gallery-api.md). A face goes up at once;
+  // the key that comes back stays in this browser, and lets it take the face down again.
+  const API = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'http://127.0.0.1:8787/api' : '/api';
+  async function api(method, path, body, headers) {
+    let r;
+    try { r = await fetch(API + path, { method: method, headers: Object.assign(body !== undefined ? { 'Content-Type': 'application/json' } : {}, headers || {}), body: body !== undefined ? JSON.stringify(body) : undefined }); }
+    catch (e) { throw new Error('The gallery didn’t answer. Check the connection and try again.'); }
+    let j = null;
+    try { j = await r.json(); } catch (e) { /* not JSON: the gallery isn't there */ }
+    if (!r.ok || !j) throw new Error((j && j.error) || 'The gallery didn’t answer. Try again in a minute.');
+    return j;
+  }
+  const published = {                                        // faces this browser published: [{ id, key, name, template, date }]
+    list() { return store.get('published', []); },
+    add(x) { store.set('published', [x].concat(this.list()).slice(0, 100)); },
+    remove(id) { store.set('published', this.list().filter((x) => x.id !== id)); },
+    key(id) { const x = this.list().find((y) => y.id === id); return x ? x.key : null; }
   };
+  const liked = { has: (id) => store.get('liked', []).indexOf(id) >= 0, add: (id) => store.set('liked', [id].concat(store.get('liked', [])).slice(0, 500)) };
   $('aPub').addEventListener('click', () => {
     const form = $('pubForm'), open = form.hidden;
     form.hidden = !open;
     $('aPub').setAttribute('aria-expanded', String(open));
-    if (open) { $('pubAbout').value = face.about || ''; $('pubBy').focus(); }
+    if (open) { $('pubAbout').value = face.about || ''; $('pubBy').value = store.get('author', ''); $('pubBy').focus(); }
   });
   $('pubCancel').addEventListener('click', () => { $('pubForm').hidden = true; $('aPub').setAttribute('aria-expanded', 'false'); $('aPub').focus(); });
-  $('pubForm').addEventListener('submit', (e) => {
+  async function publishFace(f, by, about) {
+    const out = F.cleanFace(Object.assign({}, f, { author: by || undefined, about: about || f.about || undefined }));
+    const r = await api('POST', '/faces', { face: out, website: $('pubWebsite').value });
+    published.add({ id: r.id, key: r.key, name: out.name, template: out.template, date: new Date(r.created || Date.now()).toISOString() });
+    galleryLoaded = false; shared.length = 0;
+    return out;
+  }
+  $('pubForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const item = gallery.publish(forFile(face), $('pubBy').value.trim(), $('pubAbout').value.trim());
-    if (!item) return;
-    $('pubForm').hidden = true; $('aPub').setAttribute('aria-expanded', 'false');
-    galleryLoaded = false;
-    say('Published “' + item.face.name + '” to the gallery in this browser.', '', { label: 'See it', fn: () => showTab('gallery', true) });
+    const by = $('pubBy').value.trim(), go = $('pubGo');
+    go.disabled = true; go.textContent = 'Publishing…';
+    try {
+      const out = await publishFace(forFile(face), by, $('pubAbout').value.trim());
+      if (by) store.set('author', by);
+      $('pubForm').hidden = true; $('aPub').setAttribute('aria-expanded', 'false');
+      say('Published “' + out.name + '”. Everyone can see it in the gallery now.', '', { label: 'See it', fn: () => showTab('gallery', true) });
+    } catch (err) { say(err.message, 'bad'); }
+    finally { go.disabled = false; go.textContent = 'Publish'; }
   });
 
   // Open a face or a profile from a file
@@ -1362,42 +1382,140 @@
     say('Downloaded the car profile “' + profile.name + '”.' + (Object.keys(profile.alerts).some((k) => [profile.alerts[k].warn, profile.alerts[k].alarm].some((s) => /^my_/.test(s))) ? ' Your own sounds stay here; on another pod those alerts play the chime.' : ''));
   });
 
-  // ---------- Gallery ----------
-  let galleryLoaded = false, built = [], galFilter = 'all';
+  // ---------- Gallery: faces from owners (the shared gallery), yours, and ours ----------
+  let galleryLoaded = false, built = [], galFilter = 'all', galSort = 'new', galNext = null, galReq = 0;
+  const shared = [];                                          // faces from owners shown so far: [{ id, likes, opens, face }]
   async function loadGallery() {
     if (galleryLoaded) return;
     galleryLoaded = true;
     if (!built.length) {
       try { const r = await fetch('faces/index.json', { cache: 'no-cache' }); built = (await r.json()).faces.map((x) => ({ file: x.file, face: F.cleanFace(x.face) })); }
-      catch (e) { $('galBuilt').textContent = 'The gallery couldn’t load. Check the connection and open the tab again.'; galleryLoaded = false; return; }
+      catch (e) { $('galBuilt').textContent = 'Our faces couldn’t load. Check the connection and open the tab again.'; }
     }
     renderGallery();
+    loadShared(true);
+    loadMine();
   }
-  function galCard(f, acts) {
+  const openFace = (f, id) => () => {
+    loadFace(Object.assign({}, f, { author: undefined }), null);
+    showTab('face', true);
+    say('Opened “' + f.name + '”. Change it, then save it as yours.');
+    if (id) api('POST', '/faces/' + id + '/opened', {}).catch(() => {});
+  };
+  function galCard(f, acts, extra) {
     const fc = h('span', { class: 'face', 'aria-hidden': 'true' });
     thumb(fc, f);
     return h('li', { class: 'card', 'data-tpl': f.template }, [fc, h('span', { class: 'name', text: f.name }), h('span', { class: 'about', text: f.about || TPL[f.template].about }),
-      f.author ? h('span', { class: 'by', text: 'By ' + f.author }) : null, h('span', { class: 'acts' }, acts)]);
+      f.author ? h('span', { class: 'by', text: 'By ' + f.author }) : null, extra || null, h('span', { class: 'acts' }, acts)]);
+  }
+  const HEART = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17 C3 12 1.5 9 1.5 6.5 A4 4 0 0 1 10 4.6 A4 4 0 0 1 18.5 6.5 C18.5 9 17 12 10 17 Z" fill="currentColor"/></svg>';
+  function likeButton(x) {
+    const b = h('button', { type: 'button', class: 'btn like', 'aria-pressed': String(liked.has(x.id)), 'aria-label': 'Like ' + x.face.name + ', ' + x.likes + (x.likes === 1 ? ' like' : ' likes') });
+    const show = () => { b.innerHTML = HEART + '<span>' + x.likes + '</span>'; };
+    show();
+    b.addEventListener('click', async () => {
+      if (liked.has(x.id)) { say('You like “' + x.face.name + '”.'); return; }
+      try { const r = await api('POST', '/faces/' + x.id + '/like', {}); liked.add(x.id); x.likes = r.likes; b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', 'Like ' + x.face.name + ', ' + x.likes + (x.likes === 1 ? ' like' : ' likes')); show(); }
+      catch (err) { say(err.message, 'bad'); }
+    });
+    return b;
+  }
+  function reportButton(x) {                                    // asks once more before it counts
+    let armed = 0;
+    const b = h('button', { type: 'button', class: 'btn report', text: 'Report' });
+    b.addEventListener('click', async () => {
+      if (!armed) { b.textContent = 'Report it?'; armed = setTimeout(() => { armed = 0; b.textContent = 'Report'; }, 4000); return; }
+      clearTimeout(armed); armed = 0;
+      try { await api('POST', '/faces/' + x.id + '/report', {}); b.textContent = 'Reported'; b.disabled = true; say('Reported “' + x.face.name + '”. A face that several people report is hidden until we look at it.'); }
+      catch (err) { b.textContent = 'Report'; say(err.message, 'bad'); }
+    });
+    return b;
+  }
+  async function loadShared(fresh) {
+    const my = ++galReq;                                         // a newer load (another filter, say) makes this one stale
+    const note = $('galSharedNote'), more = $('galMore');
+    if (fresh) { shared.length = 0; galNext = null; $('galShared').textContent = ''; note.textContent = 'Loading the gallery…'; note.hidden = false; }
+    more.hidden = true;
+    try {
+      const q = '?sort=' + galSort + (galFilter !== 'all' ? '&template=' + galFilter : '') + (galNext ? '&cursor=' + galNext : '');
+      const r = await api('GET', '/faces' + q);
+      if (my !== galReq) return;
+      const add = [];
+      r.faces.forEach((x) => { try { add.push({ id: x.id, likes: x.likes, opens: x.opens, face: F.cleanFace(x.face) }); } catch (e) { /* a layout this version doesn't know */ } });
+      shared.push(...add);
+      galNext = r.next;
+      const ul = $('galShared');
+      add.forEach((x) => ul.append(galCard(x.face, [
+        h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + x.face.name, onclick: openFace(x.face, x.id) }), likeButton(x), reportButton(x)])));
+      note.hidden = shared.length > 0;
+      note.textContent = galFilter === 'all' ? 'No faces from owners yet. Publish one from the Face tab and everyone sees it here.' : 'No ' + TPL[galFilter].name + ' faces from owners yet.';
+      more.hidden = !galNext;
+    } catch (err) {
+      if (my !== galReq) return;
+      note.hidden = false; note.textContent = err.message;
+      if (!shared.length) galleryLoaded = false;                 // try again next time the tab opens
+    }
+  }
+  $('galMore').addEventListener('click', () => loadShared(false));
+  Array.from($('galSort').children).forEach((b) => b.addEventListener('click', () => {
+    galSort = b.dataset.sort;
+    Array.from($('galSort').children).forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+    loadShared(true);
+  }));
+  // Yours: faces this browser published. Each shows its likes, and whether reports have hidden it.
+  async function loadMine() {
+    const list = published.list(), old = store.get('gallery', []), ul = $('galMine');
+    $('galMineHead').hidden = ul.hidden = !list.length && !old.length;
+    const got = await Promise.all(list.slice(0, 30).map((x) => api('GET', '/faces/' + x.id, undefined, { 'X-Face-Key': x.key }).then((info) => ({ x, info }), (e) => ({ x, gone: /isn’t in the gallery/.test(e.message) }))));
+    ul.textContent = '';
+    // Faces published before the shared gallery opened stayed in this browser: offer to publish them now
+    old.forEach((o) => {
+      let f; try { f = F.cleanFace(o.face); } catch (e) { return; }
+      ul.append(galCard(f, [
+        h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + f.name, onclick: openFace(f) }),
+        h('button', { type: 'button', class: 'btn', text: 'Publish', 'aria-label': 'Publish ' + f.name + ' for everyone', onclick: async () => {
+          try { await publishFace(f, f.author, f.about); store.set('gallery', store.get('gallery', []).filter((y) => y.id !== o.id)); say('Published “' + f.name + '”. Everyone can see it in the gallery now.'); galleryLoaded = false; loadGallery(); }
+          catch (err) { say(err.message, 'bad'); } } }),
+        h('button', { type: 'button', class: 'btn', text: 'Remove', 'aria-label': 'Remove ' + f.name + ' from this list', onclick: () => { store.set('gallery', store.get('gallery', []).filter((y) => y.id !== o.id)); loadMine(); } })
+      ], h('span', { class: 'state', text: 'Only in this browser, not published yet.' })));
+    });
+    for (const { x, info, gone } of got) {
+      if (gone) { published.remove(x.id); continue; }
+      const f = info ? F.cleanFace(info.face) : { name: x.name, template: x.template, palette: 'ink', slots: [] };
+      const state = !info ? 'Couldn’t check it just now.' : info.hidden ? 'Hidden after reports. We’ll look at it.' : info.likes + (info.likes === 1 ? ' like' : ' likes') + ', opened ' + info.opens + (info.opens === 1 ? ' time' : ' times');
+      ul.append(galCard(f, [
+        h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + f.name, onclick: openFace(f) }),
+        h('button', { type: 'button', class: 'btn', text: 'Copy link', 'aria-label': 'Copy a link to ' + f.name, onclick: () => copyGalleryLink(x.id, f.name) }),
+        h('button', { type: 'button', class: 'btn', text: 'Unpublish', 'aria-label': 'Unpublish ' + f.name, onclick: () => unpublish(x, f.name) })
+      ], h('span', { class: 'state', text: state })));
+    }
+    $('galMineHead').hidden = ul.hidden = !ul.children.length;
+    filterGallery();
+  }
+  async function copyGalleryLink(id, name) {
+    const url = location.origin + location.pathname + '?g=' + id;
+    try { await navigator.clipboard.writeText(url); say('Copied a link to “' + name + '” in the gallery.'); }
+    catch (e) { say('Copy this link: ' + url); }
+  }
+  async function unpublish(x, name) {
+    try {
+      await api('DELETE', '/faces/' + x.id, undefined, { 'X-Face-Key': x.key });
+      published.remove(x.id);
+      say('Took “' + name + '” out of the gallery.');
+      galleryLoaded = false; loadGallery();
+    } catch (err) { say(err.message, 'bad'); }
   }
   function renderGallery() {
     const chips = $('galFilter');
     if (!chips.children.length) {
       ['all'].concat(Object.keys(TPL)).forEach((t) => chips.append(h('button', { type: 'button', 'aria-pressed': String(t === galFilter), text: t === 'all' ? 'All' : TPL[t].name,
-        onclick: () => { galFilter = t; Array.from(chips.children).forEach((b, i) => b.setAttribute('aria-pressed', String(i === 0 ? t === 'all' : Object.keys(TPL)[i - 1] === t))); filterGallery(); } })));
+        onclick: () => { galFilter = t; Array.from(chips.children).forEach((b, i) => b.setAttribute('aria-pressed', String(i === 0 ? t === 'all' : Object.keys(TPL)[i - 1] === t))); filterGallery(); loadShared(true); } })));
     }
-    const open = (f) => () => { loadFace(Object.assign({}, f, { author: undefined }), null); showTab('face', true); say('Opened “' + f.name + '”. Change it, then save it as yours.'); };
     const a = $('galBuilt'); a.textContent = '';
-    built.forEach((x) => a.append(galCard(x.face, [h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + x.face.name, onclick: open(x.face) })])));
-    const b = $('galLocal'); b.textContent = '';
-    const local = gallery.list();
-    $('galLocalEmpty').hidden = local.length > 0; b.hidden = !local.length;
-    local.forEach((x) => b.append(galCard(x.face, [
-      h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + x.face.name, onclick: open(x.face) }),
-      h('button', { type: 'button', class: 'btn', text: 'Unpublish', 'aria-label': 'Unpublish ' + x.face.name, onclick: () => { gallery.remove(x.id); renderGallery(); say('Took “' + x.face.name + '” out of the gallery.'); } })
-    ])));
+    built.forEach((x) => a.append(galCard(x.face, [h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + x.face.name, onclick: openFace(x.face) })])));
     filterGallery();
   }
-  function filterGallery() { document.querySelectorAll('#galBuilt .card, #galLocal .card').forEach((c) => { c.hidden = galFilter !== 'all' && c.dataset.tpl !== galFilter; }); }
+  function filterGallery() { document.querySelectorAll('#galBuilt .card, #galMine .card').forEach((c) => { c.hidden = galFilter !== 'all' && c.dataset.tpl !== galFilter; }); }
 
   // ---------- The pod ----------
   let link = null, mock = null, podFaces = [], podActive = 0, podStatus = null;
@@ -1527,6 +1645,16 @@
       setTimeout(() => say('Opened the shared face “' + shared.name + '”. Save it to keep it.'), 0);
     }
   } catch (e) { setTimeout(() => say(e.message, 'bad'), 0); }
+  const gid = new URLSearchParams(location.search).get('g');   // studio.html?g=<id>: a face from the gallery
+  if (gid) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (/^[a-z2-9]{8}$/.test(gid)) api('GET', '/faces/' + gid).then((r) => {
+      const f = F.cleanFace(Object.assign({}, r.face, { author: undefined }));
+      loadFace(f, null); showTab('face');
+      say('Opened “' + f.name + '” from the gallery' + (r.face.author ? ', by ' + r.face.author : '') + '. Change it, then save it as yours.');
+      api('POST', '/faces/' + gid + '/opened', {}).catch(() => {});
+    }, (e) => say(e.message, 'bad'));
+  }
   $('fName').value = face.name;
   buildLayouts(); buildPalettes(); buildSlots(); renderMine(); renderSounds(); renderCar(); renderAlerts(); buildPins(); markStop();
   // On phones the tabs stick right under the pod bar, whatever height its note gives it
