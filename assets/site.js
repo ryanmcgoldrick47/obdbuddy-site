@@ -165,17 +165,14 @@
     play(b.dataset.tone);
   }));
 
-  // ---------- The faces clip: plays while it's on screen; with reduced motion it waits for its controls ----------
-  const clip = document.querySelector('.clip video');
-  if (clip) {
-    if (reduced || !('IntersectionObserver' in window)) clip.controls = true;
-    else {
-      new IntersectionObserver(([e]) => {
-        if (e.isIntersecting) clip.play().catch(() => { clip.controls = true; });  // autoplay refused (e.g. power saving)
-        else clip.pause();
-      }, { threshold: 0.4 }).observe(clip);
-    }
-  }
+  // ---------- The clips (faces, build, mount, gauge pod): each plays while it's on screen; with reduced motion they wait for their controls ----------
+  document.querySelectorAll('.clip video').forEach((clip) => {
+    if (reduced || !('IntersectionObserver' in window)) { clip.controls = true; return; }
+    new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) clip.play().catch(() => { clip.controls = true; });  // autoplay refused (e.g. power saving)
+      else clip.pause();
+    }, { threshold: 0.4 }).observe(clip);
+  });
 
   // ---------- Run ----------
   setScen('cold', true);
