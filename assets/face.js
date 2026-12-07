@@ -23,6 +23,7 @@
     fuel:  { lab: 'FUEL',    name: 'Fuel level',        unit: '%',     min: 0,   max: 100,  dp: 0, wl: 15, al: 8 },
     pitch: { lab: 'PITCH',   name: 'Pitch',             unit: '°',     min: -40, max: 40,   dp: 0, w: 30, a: 38, abs: true },
     roll:  { lab: 'ROLL',    name: 'Roll',              unit: '°',     min: -40, max: 40,   dp: 0, w: 25, a: 32, abs: true },
+    hdg:   { lab: 'HEADING', name: 'Heading',           unit: '°',     min: 0,   max: 360,  dp: 0 },
     glat:  { lab: 'G-LAT',   name: 'Cornering g',       unit: 'g',     min: -1,  max: 1,    dp: 2 },
     trip:  { lab: 'TRIP',    name: 'Trip',              unit: 'km',    min: 0,   max: 999,  dp: 1 },
     lt:    { lab: 'TIME',    name: 'Run time',          unit: 's',     min: 0,   max: 60,   dp: 2 },
@@ -47,14 +48,41 @@
     needle: { name: 'Needle', about: 'A needle gauge', slots: ['Needle', 'Below it'], need: 1 },
     graph:  { name: 'Graph',  about: 'The last minute', slots: ['Graphed', 'Below it'], need: 1 },
     tilt:   { name: 'Tilt',   about: 'Pitch and roll', slots: ['Below the dials'], need: 0 },
+    ball:   { name: 'Ball',   about: 'A floating compass', slots: ['Below the ball'], need: 0 },
+    dial:   { name: 'Bezel',  about: 'A compass ring', slots: ['Inside, left', 'Inside, right'], need: 0 },
     buddy:  { name: 'Mate',   about: 'A character', slots: ['Left eye', 'Right eye'], need: 2 },
-    launch: { name: 'Launch', about: 'Shift lights and a timer', slots: [], need: 0 }
+    launch: { name: 'Launch', about: 'Shift lights and a timer', slots: [], need: 0 },
+    custom: { name: 'Custom', about: 'Design your own', slots: [], need: 0 }
   };
 
   const FC = "'Barlow Condensed', 'Arial Narrow', sans-serif";
   const FB = "Barlow, 'Helvetica Neue', Arial, sans-serif";
   const f1 = (n) => String(Math.round(n * 10) / 10);
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // Custom faces: an element key's default, from the element specs in obdfile.js
+  const DF = (s) => (s[0] === 'n' ? s[3] : s[0] === 'b' || s[0] === 'c' ? s[1] : s[0] === 'e' || s[0] === 's' ? s[2] : null);
+  const rotTf = (r, x, y) => (r ? 'rotate(' + f1(r) + ' ' + f1(x) + ' ' + f1(y) + ')' : '');
+  const isNum = (v) => typeof v === 'number' && !isNaN(v);
+  // Icons on a 24 x 24 grid, drawn as 2-unit lines (the pod draws the same paths)
+  const ICON = {
+    temp: 'M12 3 a2 2 0 0 1 2 2 v8.6 a4 4 0 1 1 -4 0 V5 a2 2 0 0 1 2 -2 Z M12 9 v7 M16 6 h3 M16 9.5 h3',
+    fuel: 'M5 21 V5 a2 2 0 0 1 2 -2 h5 a2 2 0 0 1 2 2 v16 M3.5 21 h12 M7 9 h5 M14 9 h2 a2 2 0 0 1 2 2 v5.5 a1.5 1.5 0 0 0 3 0 V8 l-3 -3',
+    battery: 'M3 8 h18 v11 H3 Z M7 8 V5.5 M17 8 V5.5 M6 13.5 h3.5 M14.5 13.5 h3.5 M16.25 11.75 v3.5',
+    drop: 'M12 3 C12 3 5.5 10.5 5.5 14.5 a6.5 6.5 0 0 0 13 0 C18.5 10.5 12 3 12 3 Z',
+    turbo: 'M12 12 m-8.5 0 a8.5 8.5 0 1 0 8.5 -8.5 h9 M12 12 m-4 0 a4 4 0 1 0 4 -4',
+    engine: 'M3 10 h3 V8 h4 V6 h6 v2 h2 l2 2 h2 v6 h-2 l-2 2 H9 l-2 -2 H6 v-2 H3 Z',
+    warn: 'M12 3.5 L21.5 20 H2.5 Z M12 9.5 v5 M12 17.2 v0.3',
+    speed: 'M4 17 a8 8 0 1 1 16 0 M12 17 l4 -6 M6.3 11.5 l1.4 0.8 M12 9 v1.6',
+    mountain: 'M2 20 L9 8 l4 6 l3 -4 l6 10 Z',
+    clock: 'M12 12 m-9 0 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M12 7 v5 l3.5 2',
+    bolt: 'M13 2 L4 14 h7 l-1 8 l9 -12 h-7 Z',
+    fan: 'M12 12 m-1.6 0 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 M12 10.4 C10.5 6 12.5 3 15.5 3.8 c2.2 0.7 0.4 4.8 -3.5 6.6 M13.4 12.8 c3.4 3 3.6 6.4 0.7 7.4 c-2.2 0.7 -3.2 -3.5 -2.1 -7 M10.6 12.8 c-4.4 0.8 -7 -1.3 -6 -4.1 c0.8 -2.1 4.8 -0.6 6 4.1',
+    flag: 'M5 21 V3.5 M5 4 h13 l-2.5 4 l2.5 4 H5',
+    gear: 'M12 8.5 a3.5 3.5 0 1 0 0.01 0 M12 2.5 v3 M12 18.5 v3 M2.5 12 h3 M18.5 12 h3 M5.3 5.3 l2.1 2.1 M16.6 16.6 l2.1 2.1 M5.3 18.7 l2.1 -2.1 M16.6 7.4 l2.1 -2.1',
+    leaf: 'M5 19 C5 9 11 4 20 4 C20 13 15 19 5 19 Z M5 19 L13 11',
+    snow: 'M12 2.5 v19 M3.8 7.25 l16.4 9.5 M3.8 16.75 l16.4 -9.5 M9 4 l3 2 l3 -2 M9 20 l3 -2 l3 2',
+    car: 'M3 16 v-4 l2.2 -5 h13.6 l2.2 5 v4 Z M6 16 v2.5 M18 16 v2.5 M3.5 12 h17 M7 14 h1.5 M15.5 14 h1.5'
+  };
 
   const F = {
     pt(a, r, cx, cy) { const t = a * Math.PI / 180; return [(cx == null ? 233 : cx) + r * Math.cos(t), (cy == null ? 233 : cy) + r * Math.sin(t)]; },
@@ -65,7 +93,7 @@
     circ(cx, cy, r) { return 'M' + f1(cx - r) + ' ' + f1(cy) + ' a' + r + ' ' + r + ' 0 1 0 ' + (2 * r) + ' 0 a' + r + ' ' + r + ' 0 1 0 ' + (-2 * r) + ' 0 Z'; },
     line(x1, y1, x2, y2) { return 'M' + f1(x1) + ' ' + f1(y1) + ' L' + f1(x2) + ' ' + f1(y2); },
     P(L, d, o) { o = o || {}; L.push({ d: d, f: o.f || 'none', s: o.s || 'none', w: o.w || 0, cap: o.cap || 'round', dash: o.dash || '', o: o.o == null ? 1 : o.o, tf: o.tf || '' }); },
-    T(L, x, y, s, o) { o = o || {}; L.push({ x: x, y: y, s: s == null ? '' : String(s), fs: o.fs || 24, fw: o.fw || 600, ff: o.ff || FC, c: o.c || '#F2F0EB', a: o.a || 'middle', ls: o.ls || 0, o: o.o == null ? 1 : o.o }); },
+    T(L, x, y, s, o) { o = o || {}; L.push({ x: x, y: y, s: s == null ? '' : String(s), fs: o.fs || 24, fw: o.fw || 600, ff: o.ff || FC, c: o.c || '#F2F0EB', a: o.a || 'middle', ls: o.ls || 0, o: o.o == null ? 1 : o.o, tf: o.tf || '' }); },
 
     def(face, id) {
       if (!id) return null;
@@ -391,7 +419,250 @@
       });
     },
 
+    // ---------- Compasses: the heading (hdg) comes from the pod's own compass, 0–360°, 0 = north ----------
+    cardinal(h) { return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((h % 360) + 360) % 360) / 45) % 8]; },
+    hdgOf(ctx) { const v = ctx.sig.hdg; return isNum(v) ? ((v % 360) + 360) % 360 : null; },
+    // A ball floating in a dome, seen a little from above: the band round its middle turns with the heading under a fixed line.
+    // The ball stays level as the car pitches and rolls, so on the pod it tilts the other way. L: { back, texts, front }.
+    ballC(ctx, L, cx, cy, R, h, o) {
+      o = o || {};
+      const pal = ctx.pal, op = o.o == null ? 1 : o.o, fg = o.c || pal.fg, north = o.mc || pal.acc, k = R / 168, b = 13;
+      const roll = Math.max(-25, Math.min(25, -(ctx.sig.roll || 0))), eps = Math.max(2, Math.min(24, 12 + (ctx.sig.pitch || 0) * 0.4)) * Math.PI / 180;
+      const ce = Math.cos(eps), se = Math.sin(eps), rad = Math.PI / 180;
+      const proj = (lam, phi) => {
+        const l = lam * rad, p = phi * rad, x = R * Math.cos(p) * Math.sin(l), y = R * Math.sin(p), z = R * Math.cos(p) * Math.cos(l);
+        return [cx + x, cy - (y * ce - z * se), y * se + z * ce];
+      };
+      const tf = roll ? 'rotate(' + f1(roll) + ' ' + f1(cx) + ' ' + f1(cy) + ')' : '';
+      this.P(L.back, this.circ(cx, cy, R), { f: '#111114', o: op });
+      let band = '';
+      for (let l = -90; l <= 90; l += 6) { const q = proj(l, b); band += (band ? ' L' : 'M') + f1(q[0]) + ' ' + f1(q[1]); }
+      for (let l = 90; l >= -90; l -= 6) { const q = proj(l, -b); band += ' L' + f1(q[0]) + ' ' + f1(q[1]); }
+      this.P(L.back, band + ' Z', { f: pal.faint, o: op, tf: tf });
+      let edge = '';
+      [b, -b].forEach((phi) => { for (let l = -88; l <= 88; l += 4) { const q = proj(l, phi); edge += (l === -88 ? ' M' : ' L') + f1(q[0]) + ' ' + f1(q[1]); } });
+      this.P(L.back, edge, { s: pal.dim, w: 1.5 * k, o: 0.7 * op, tf: tf });
+      let minor = '', major = '';
+      const labels = [];
+      for (let d = 0; d < 360; d += 5) {
+        let lam = ((d - (h || 0)) % 360 + 540) % 360 - 180;
+        if (Math.abs(lam) > 86) continue;
+        const top = b - 1.2, len = d % 30 === 0 ? 7 : d % 10 === 0 ? 4.6 : 2.8, p = proj(lam, top), q = proj(lam, top - len);
+        if (d % 10 === 0) major += 'M' + f1(p[0]) + ' ' + f1(p[1]) + ' L' + f1(q[0]) + ' ' + f1(q[1]) + ' '; else minor += 'M' + f1(p[0]) + ' ' + f1(p[1]) + ' L' + f1(q[0]) + ' ' + f1(q[1]) + ' ';
+        if (d % 30 === 0) labels.push([lam, d]);
+      }
+      this.P(L.back, minor, { s: pal.dim, w: 2 * k, cap: 'butt', o: op, tf: tf });
+      this.P(L.back, major, { s: fg, w: 2.6 * k, cap: 'butt', o: op, tf: tf });
+      for (let i = 0; i < 16; i++) {                              // light from the upper left, over the ball and its band
+        const t = i / 15;
+        this.P(L.back, this.circ(cx - R * 0.3 * t, cy - R * 0.34 * t, R * (1 - 0.8 * t)), { f: '#FFFFFF', o: 0.0135 * op });
+      }
+      this.P(L.back, this.circ(cx, cy, R - 5 * k), { s: '#000000', w: 10 * k, o: 0.45 * op });
+      const NAMES = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+      labels.forEach((x) => {
+        const lam = x[0], d = x[1], p = proj(lam, -b * 0.6), sx = Math.cos(lam * rad), fs = (NAMES[d] ? 34 : 28) * k;
+        const s = NAMES[d] || String(d / 10);
+        this.T(L.texts, p[0], p[1], s, { fs: f1(fs), fw: NAMES[d] ? 700 : 600, c: d === 0 ? north : fg, o: op * Math.max(0, Math.min(1, (sx - 0.08) / 0.45)),
+          tf: (tf ? tf + ' ' : '') + 'translate(' + f1(p[0]) + ' ' + f1(p[1]) + ') scale(' + Math.round(sx * 1000) / 1000 + ' 1) translate(' + f1(-p[0]) + ' ' + f1(-p[1]) + ')' });
+      });
+      const t0 = proj(0, b)[1], t1 = proj(0, -b)[1];
+      this.P(L.front, this.line(cx, t0 - 16 * k, cx, t1 + 12 * k), { s: north, w: 3.5 * k, o: op });
+      this.P(L.front, 'M' + f1(cx - 9 * k) + ' ' + f1(t0 - 26 * k) + ' L' + f1(cx + 9 * k) + ' ' + f1(t0 - 26 * k) + ' L' + f1(cx) + ' ' + f1(t0 - 12 * k) + ' Z', { f: north, o: op });
+      this.P(L.front, this.arc(R * 0.86, 204, 246, cx, cy), { s: '#FFFFFF', w: 9 * k, o: 0.16 * op });
+      this.P(L.front, this.circ(this.pt(257, R * 0.86, cx, cy)[0], this.pt(257, R * 0.86, cx, cy)[1], 4.2 * k), { f: '#FFFFFF', o: 0.13 * op });
+    },
+    // A compass ring like a watch bezel: it turns so the heading sits under the mark at the top
+    ringC(ctx, L, cx, cy, R, h, o) {
+      o = o || {};
+      const pal = ctx.pal, op = o.o == null ? 1 : o.o, fg = o.c || pal.fg, north = o.mc || pal.acc, k = R / 212, hh = h || 0;
+      let minor = '', mid = '';
+      for (let d = 0; d < 360; d += 5) {
+        if (d % 30 === 0) continue;
+        const a = d - hh - 90, ten = d % 10 === 0, p = this.pt(a, R, cx, cy), q = this.pt(a, R - (ten ? 16 : 9) * k, cx, cy), seg = this.line(p[0], p[1], q[0], q[1]) + ' ';
+        if (ten) mid += seg; else minor += seg;
+      }
+      this.P(L.back, minor, { s: pal.dim, w: 2 * k, cap: 'butt', o: 0.75 * op });
+      this.P(L.back, mid, { s: pal.dim, w: 3 * k, cap: 'butt', o: op });
+      this.P(L.back, this.circ(cx, cy, R - 56 * k), { s: pal.faint, w: 2 * k, o: op });
+      const NAMES = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+      for (let d = 0; d < 360; d += 30) {
+        const a = d - hh - 90, card = NAMES[d], fs = (card ? 40 : 25) * k, p = this.pt(a, R - (card ? 29 : 25) * k, cx, cy);
+        this.T(L.texts, p[0], p[1] + fs * 0.35, card || String(d), { fs: f1(fs), fw: card ? 700 : 600, c: d === 0 ? north : card ? fg : pal.dim, o: op,
+          tf: 'rotate(' + f1(d - hh) + ' ' + f1(p[0]) + ' ' + f1(p[1]) + ')' });
+      }
+      const top = cy - R;
+      this.P(L.front, 'M' + f1(cx - 11 * k) + ' ' + f1(top - 15 * k) + ' L' + f1(cx + 11 * k) + ' ' + f1(top - 15 * k) + ' L' + f1(cx) + ' ' + f1(top + 3 * k) + ' Z', { f: north, o: op });
+    },
+    t_ball(ctx, sl) {
+      const pal = ctx.pal, h = this.hdgOf(ctx);
+      this.P(ctx.back, this.circ(233, 200, 182), { s: '#1A1A1D', w: 14 });
+      this.ballC(ctx, ctx, 233, 200, 168, h);
+      this.T(ctx.texts, 233, 418, h == null ? '–' : this.cardinal(h) + ' ' + Math.round(h) % 360 + '°', { fs: 34, c: pal.fg });
+      if (sl(0)) {
+        const x = this.mv(ctx, sl(0));
+        this.T(ctx.texts, 233, 449, x.m.lab + '  ' + x.txt + (x.m.unit ? ' ' + x.m.unit : ''), { fs: 17, c: this.colOf(x.st, pal, pal.dim), ff: FB, ls: 1 });
+      }
+    },
+    t_dial(ctx, sl) {
+      const pal = ctx.pal, h = this.hdgOf(ctx);
+      this.ringC(ctx, ctx, 233, 233, 212, h);
+      this.T(ctx.texts, 233, 168, h == null ? '' : this.cardinal(h), { fs: 30, c: pal.acc, ls: 2 });
+      this.T(ctx.texts, 233, 262, h == null ? '–' : Math.round(h) % 360 + '°', { fs: 96, c: pal.fg });
+      const a = sl(0), b = sl(1);
+      if (a && b) { this.small(ctx, this.mv(ctx, a), 186, 340, { fs: 38, lgap: 30, ugap: 20, lfs: 13, ufs: 13 }); this.small(ctx, this.mv(ctx, b), 280, 340, { fs: 38, lgap: 30, ugap: 20, lfs: 13, ufs: 13 }); }
+      else if (a || b) this.small(ctx, this.mv(ctx, a || b), 233, 340, { fs: 38, lgap: 30, ugap: 20, lfs: 13, ufs: 13 });
+    },
+
+    // ---------- Custom faces: each element drawn in order, in its own colours and sizes ----------
+    col(ctx, c) { return c && c.charAt(0) === '#' ? c : (ctx.pal[c] || ctx.pal.fg); },
+    zoneSpans(m) {
+      const z = [];
+      if (!m || m.kind || m.abs) return z;
+      if (m.w != null) { const fw = this.frac(m, m.w), fa = m.a != null ? this.frac(m, m.a) : 1; if (fa > fw) z.push([fw, fa, 'warn']); }
+      if (m.a != null) { const fa = this.frac(m, m.a); if (fa < 1) z.push([fa, 1, 'alarm']); }
+      if (m.wl != null) {
+        const fl = this.frac(m, m.wl), fal = m.al != null ? this.frac(m, m.al) : 0;
+        if (fl > fal) z.push([fal, fl, 'warn']);
+        if (m.al != null && fal > 0) z.push([0, fal, 'alarm']);
+      }
+      return z;
+    },
+    shade(ctx, g, x) { const base = this.col(ctx, g('c')); return g('al') ? this.colOf(x.st, ctx.pal, base) : base; },
+    font(g) { return { fs: g('fs'), fw: g('fw'), ff: g('ff') === 'b' ? FB : FC, a: g('a'), ls: g('ls'), o: g('o'), tf: rotTf(g('rot'), g('x'), g('y')) }; },
+    t_custom(ctx) {
+      const spec = (root.OBDFile && root.OBDFile.EL) || {}, L = ctx.seq;
+      (ctx.face.els || []).forEach((e, i) => {
+        const sp = spec[e.t];
+        if (!sp || typeof this['e_' + e.t] !== 'function') return;
+        const g = (k) => (e[k] != null ? e[k] : sp[k] ? DF(sp[k]) : null);
+        if (ctx.tag) L.push({ g: i });
+        try { this['e_' + e.t](ctx, g, L); } catch (err) { /* one broken element never stops the face */ }
+        if (ctx.tag) L.push({ ge: 1 });
+      });
+    },
+    e_value(ctx, g, L) {
+      const x = this.mv(ctx, g('id')), o = this.font(g);
+      if (g('fit')) o.fs = this.fitFs(x.txt, o.fs);
+      o.c = this.shade(ctx, g, x);
+      this.T(L, g('x'), g('y'), x.txt + (g('u') && x.m.unit ? ' ' + x.m.unit : ''), o);
+    },
+    e_label(ctx, g, L) {
+      const m = this.mv(ctx, g('id')).m, w = g('what'), o = this.font(g);
+      o.c = this.col(ctx, g('c'));
+      this.T(L, g('x'), g('y'), w === 'unit' ? m.unit : w === 'name' ? m.name : w === 'min' ? this.fmtN(m, m.min) : w === 'max' ? this.fmtN(m, m.max) : m.lab, o);
+    },
+    e_text(ctx, g, L) { const o = this.font(g); o.c = this.col(ctx, g('c')); this.T(L, g('x'), g('y'), g('s'), o); },
+    e_arc(ctx, g, L) {
+      const x = this.mv(ctx, g('id')), cx = g('x'), cy = g('y'), r = g('r'), w = g('w'), a0 = g('a0'), cap = g('cap'), o = g('o'), full = Math.abs(g('sw')) >= 360;
+      const sw = full ? (g('sw') > 0 ? 359.9 : -359.9) : g('sw');
+      if (g('tr')) this.P(L, full ? this.circ(cx, cy, r) : this.arc(r, a0, a0 + sw, cx, cy), { s: this.col(ctx, g('tc')), w: w, cap: cap, o: o });
+      if (g('z')) this.zoneSpans(x.m).forEach((z) => this.P(L, this.arc(r, a0 + sw * z[0], a0 + sw * z[1], cx, cy), { s: ctx.pal[z[2]], w: w, cap: 'butt', o: (z[2] === 'warn' ? 0.3 : 0.42) * o }));
+      if (g('v') && x.f > 0.004) this.P(L, this.arc(r, a0, a0 + sw * x.f, cx, cy), { s: this.shade(ctx, g, x), w: w, cap: cap, o: o });
+    },
+    e_bar(ctx, g, L) {
+      const x = this.mv(ctx, g('id')), l = g('l'), w = g('w'), t = g('rot') * Math.PI / 180, ux = Math.cos(t), uy = Math.sin(t), o = g('o'), cap = g('cap');
+      const x0 = g('x') - ux * l / 2, y0 = g('y') - uy * l / 2, seg = (f0, f1) => this.line(x0 + ux * l * f0, y0 + uy * l * f0, x0 + ux * l * f1, y0 + uy * l * f1);
+      if (g('tr')) this.P(L, seg(0, 1), { s: this.col(ctx, g('tc')), w: w, cap: cap, o: o });
+      if (g('z')) this.zoneSpans(x.m).forEach((z) => this.P(L, seg(z[0], z[1]), { s: ctx.pal[z[2]], w: w, cap: 'butt', o: (z[2] === 'warn' ? 0.3 : 0.42) * o }));
+      if (x.f > 0.004) this.P(L, seg(0, x.f), { s: this.shade(ctx, g, x), w: w, cap: cap, o: o });
+    },
+    e_needle(ctx, g, L) {
+      const x = this.mv(ctx, g('id')), cx = g('x'), cy = g('y'), a = g('a0') + g('sw') * x.f, col = this.shade(ctx, g, x), o = g('o'), hub = g('hub');
+      const tip = this.pt(a, g('r'), cx, cy), tail = this.pt(a + 180, g('tail'), cx, cy);
+      this.P(L, this.line(tail[0], tail[1], tip[0], tip[1]), { s: col, w: g('w'), o: o });
+      if (hub > 0) { this.P(L, this.circ(cx, cy, hub), { f: '#1B1B1D', s: '#3A3A3E', w: 2, o: o }); this.P(L, this.circ(cx, cy, Math.max(2, hub * 0.35)), { f: col, o: o }); }
+    },
+    e_ticks(ctx, g, L) {
+      const cx = g('x'), cy = g('y'), R = g('r'), a0 = g('a0'), sw = g('sw'), o = g('o'), id = g('id'), m = id ? this.mv(ctx, id).m : null;
+      let minor = '', major = '';
+      const nums = [], tick = (a, len, maj) => { const p = this.pt(a, R, cx, cy), q = this.pt(a, R - len, cx, cy), d = this.line(p[0], p[1], q[0], q[1]) + ' '; if (maj) major += d; else minor += d; };
+      if (m && !m.kind && g('auto')) {                     // steps from the value's range, as on the Needle layout
+        const span = (m.max - m.min) || 1, steps = [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
+        let step = steps[steps.length - 1];
+        for (let i = 0; i < steps.length; i++) { if (span / steps[i] <= 8) { step = steps[i]; break; } }
+        for (let i = 0; i < 400; i++) {
+          const v = m.min + i * step / 5;
+          if (v > m.max + 1e-9) break;
+          const a = a0 + sw * (v - m.min) / span, maj = i % 5 === 0;
+          tick(a, maj ? g('ml') : g('l'), maj);
+          if (maj) nums.push([a, v]);
+        }
+      } else {
+        const n = Math.max(1, Math.round(g('n'))), mj = Math.round(g('maj'));
+        for (let i = 0; i <= n; i++) {
+          const a = a0 + sw * i / n, maj = mj > 0 && i % mj === 0;
+          tick(a, maj ? g('ml') : g('l'), maj);
+          if (maj && m) nums.push([a, m.min + (m.max - m.min) * i / n]);
+        }
+      }
+      if (minor) this.P(L, minor, { s: this.col(ctx, g('c')), w: g('w'), cap: 'butt', o: o });
+      if (major) this.P(L, major, { s: this.col(ctx, g('mc')), w: g('mw'), cap: 'butt', o: o });
+      if (g('nums') && m && !m.kind) {
+        const kilo = m.max >= 1000, fs = g('nfs');
+        nums.forEach((nv) => { const t = this.pt(nv[0], g('nr'), cx, cy); this.T(L, t[0], t[1] + fs * 0.34, kilo ? this.trimNum(nv[1] / 1000) : this.trimNum(nv[1]), { fs: fs, c: this.col(ctx, g('mc')), o: o }); });
+      }
+    },
+    e_graph(ctx, g, L) {
+      const x = this.mv(ctx, g('id')), data = (ctx.hist && x.id && ctx.hist[x.id]) || [], o = g('o'), lw = g('lw');
+      const X0 = g('x') - g('wd') / 2, X1 = g('x') + g('wd') / 2, Y0 = g('y') - g('ht') / 2, Y1 = g('y') + g('ht') / 2;
+      if (g('grid')) [Y0, (Y0 + Y1) / 2, Y1].forEach((y) => this.P(L, this.line(X0, y, X1, y), { s: ctx.pal.faint, w: 2, dash: '3 7', o: o }));
+      const vals = data.filter(isNum);
+      if (vals.length < 2) return;
+      let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+      const minSpan = (x.m.max - x.m.min) * 0.12;
+      if (hi - lo < minSpan) { const c = (hi + lo) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; }
+      const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+      let d = '', first = null, last = null;
+      data.forEach((v, i) => {
+        if (!isNum(v)) return;
+        const px = X0 + (X1 - X0) * i / Math.max(1, data.length - 1), py = Y1 - (Y1 - Y0) * (v - lo) / (hi - lo);
+        d += (d ? ' L' : 'M') + f1(px) + ' ' + f1(py);
+        if (!first) first = [px, py];
+        last = [px, py];
+      });
+      const col = this.shade(ctx, g, x);
+      if (g('fill')) this.P(L, d + ' L' + f1(last[0]) + ' ' + f1(Y1) + ' L' + f1(first[0]) + ' ' + f1(Y1) + ' Z', { f: col, o: 0.14 * o });
+      this.P(L, d, { s: col, w: lw, o: o });
+      this.P(L, this.circ(last[0], last[1], lw * 1.75), { f: col, o: o });
+    },
+    e_lamp(ctx, g, L) {
+      const x = this.mv(ctx, g('id')), cx = g('x'), cy = g('y'), r = g('r'), o = g('o'), state = x.m.kind === 'state';
+      const lit = state ? !!x.v : x.st !== 'ok', col = !lit ? this.col(ctx, g('off')) : state ? this.col(ctx, g('c')) : this.colOf(x.st, ctx.pal, this.col(ctx, g('c')));
+      if (lit) this.P(L, this.circ(cx, cy, r + 5), { s: col, w: 3, o: 0.35 * o });
+      this.P(L, this.circ(cx, cy, r), { f: col, o: o });
+      if (g('ic') !== 'none') this.icon(L, g('ic'), cx, cy, r * 1.25, '#000000', 0, o);
+    },
+    e_icon(ctx, g, L) {
+      const id = g('id'), base = this.col(ctx, g('c'));
+      this.icon(L, g('ic'), g('x'), g('y'), g('s'), id && g('al') ? this.colOf(this.mv(ctx, id).st, ctx.pal, base) : base, g('rot'), g('o'));
+    },
+    icon(L, ic, cx, cy, s, col, rot, o) {
+      if (!ICON[ic]) return;
+      this.P(L, ICON[ic], { s: col, w: 2, o: o, tf: 'translate(' + f1(cx) + ' ' + f1(cy) + ')' + (rot ? ' rotate(' + f1(rot) + ')' : '') + ' scale(' + Math.round(s / 24 * 1000) / 1000 + ') translate(-12 -12)' });
+    },
+    e_circle(ctx, g, L) {
+      const col = this.col(ctx, g('c')), w = g('w');
+      this.P(L, this.circ(g('x'), g('y'), g('r')), w > 0 ? { s: col, w: w, o: g('o') } : { f: col, o: g('o') });
+    },
+    e_rect(ctx, g, L) {
+      const cx = g('x'), cy = g('y'), wd = g('wd'), ht = g('ht'), r = Math.min(g('rr'), wd / 2, ht / 2), x0 = cx - wd / 2, y0 = cy - ht / 2, x1 = cx + wd / 2, y1 = cy + ht / 2;
+      const a = (x, y) => (r > 0 ? ' A' + f1(r) + ' ' + f1(r) + ' 0 0 1 ' + f1(x) + ' ' + f1(y) : '');
+      const d = 'M' + f1(x0 + r) + ' ' + f1(y0) + ' H' + f1(x1 - r) + a(x1, y0 + r) + ' V' + f1(y1 - r) + a(x1 - r, y1) + ' H' + f1(x0 + r) + a(x0, y1 - r) + ' V' + f1(y0 + r) + a(x0 + r, y0) + ' Z';
+      const col = this.col(ctx, g('c')), w = g('w'), tf = rotTf(g('rot'), cx, cy);
+      this.P(L, d, w > 0 ? { s: col, w: w, o: g('o'), tf: tf } : { f: col, o: g('o'), tf: tf });
+    },
+    e_line(ctx, g, L) {
+      const w = g('w');
+      this.P(L, this.line(g('x'), g('y'), g('x2'), g('y2')), { s: this.col(ctx, g('c')), w: w, cap: g('cap'), dash: g('dash') ? f1(w * 2.5) + ' ' + f1(w * 2.5) : '', o: g('o') });
+    },
+    e_compass(ctx, g, L) {
+      const all = { back: L, texts: L, front: L }, o = { c: this.col(ctx, g('c')), mc: this.col(ctx, g('mc')), o: g('o') };
+      if (g('st') === 'ball') this.ballC(ctx, all, g('x'), g('y'), g('r'), this.hdgOf(ctx), o);
+      else this.ringC(ctx, all, g('x'), g('y'), g('r'), this.hdgOf(ctx), o);
+    },
+
     /* Worst state across the face's own values, as the pod uses it for the ring and for alerts. */
+
     level(face, sig) {
       if (face.template === 'launch') return '';
       const ids = (face.slots || []).slice();
@@ -402,14 +673,14 @@
 
     render(face, sig, hist, tick, opts) {
       const tpl = face.template || 'hero', pal = PAL[face.palette] || PAL.ink;
-      const ctx = { back: [], texts: [], front: [], pal: pal, sig: sig || {}, hist: hist || {}, tick: tick || 0, face: face, still: !!(opts && opts.still) };
+      const ctx = { back: [], texts: [], front: [], seq: [], pal: pal, sig: sig || {}, hist: hist || {}, tick: tick || 0, face: face, still: !!(opts && opts.still), tag: !!(opts && opts.tag) };
       const slots = face.slots || [];
       const sl = (i) => slots[i] || null;
       try {
         const fn = this['t_' + tpl];
         (typeof fn === 'function' ? fn : this.t_hero).call(this, ctx, sl);
-        if (ctx.sig.regen && tpl !== 'buddy') {
-          if (tpl === 'needle') this.T(ctx.texts, 233, 354, '● REGEN', { fs: 16, c: pal.acc, ls: 3, ff: FB });
+        if (ctx.sig.regen && tpl !== 'buddy' && tpl !== 'custom') {
+          if (tpl === 'needle' || tpl === 'ball' || tpl === 'dial') this.T(ctx.texts, 233, tpl === 'needle' ? 354 : 386, '● REGEN', { fs: tpl === 'needle' ? 16 : 14, c: pal.acc, ls: 3, ff: FB });
           else { this.P(ctx.back, 'M197 48 h72 a14 14 0 0 1 0 28 h-72 a14 14 0 0 1 0 -28 Z', { f: '#000000', s: pal.acc, w: 2 }); this.T(ctx.texts, 233, 68, 'REGEN', { fs: 16, c: pal.acc, ls: 3, ff: FB }); }
         }
         const lvl = this.level(face, ctx.sig);
@@ -420,9 +691,11 @@
       const path = (p) => '<path d="' + p.d + '" fill="' + p.f + '" stroke="' + p.s + '" stroke-width="' + p.w + '" stroke-linecap="' + p.cap + '" stroke-linejoin="round"' +
         (p.dash ? ' stroke-dasharray="' + p.dash + '"' : '') + (p.o !== 1 ? ' opacity="' + f1(p.o * 100) / 100 + '"' : '') + (p.tf ? ' transform="' + p.tf + '"' : '') + '/>';
       const text = (t) => '<text x="' + f1(t.x) + '" y="' + f1(t.y) + '" text-anchor="' + t.a + '" font-family="' + esc(t.ff) + '" font-size="' + t.fs + '" font-weight="' + t.fw + '"' +
-        (t.ls ? ' letter-spacing="' + t.ls + '"' : '') + ' fill="' + t.c + '"' + (t.o !== 1 ? ' opacity="' + t.o + '"' : '') + '>' + esc(t.s) + '</text>';
-      return '<svg viewBox="0 0 466 466" aria-hidden="true" focusable="false"><rect width="466" height="466" fill="#000"/>' +
-        ctx.back.map(path).join('') + ctx.texts.map(text).join('') + ctx.front.map(path).join('') + '</svg>';
+        (t.ls ? ' letter-spacing="' + t.ls + '"' : '') + ' fill="' + t.c + '"' + (t.o !== 1 ? ' opacity="' + t.o + '"' : '') + (t.tf ? ' transform="' + t.tf + '"' : '') + '>' + esc(t.s) + '</text>';
+      const seq = ctx.seq.map((it) => (it.g != null ? '<g data-i="' + it.g + '">' : it.ge ? '</g>' : it.d != null ? path(it) : text(it))).join('');
+      const bg = tpl === 'custom' && /^#[0-9A-Fa-f]{6}$/.test(face.bg || '') ? face.bg : '#000';
+      return '<svg viewBox="0 0 466 466" aria-hidden="true" focusable="false"><rect width="466" height="466" fill="' + bg + '"/>' +
+        ctx.back.map(path).join('') + seq + ctx.texts.map(text).join('') + ctx.front.map(path).join('') + '</svg>';
     },
 
     /* A short spoken-style summary of a face, for its accessible name. */
@@ -433,7 +706,7 @@
         const run = s.lrs === 1 ? 'running, ' + f2(s.lt) : s.lrs === 2 ? 'finished' : 'waiting at a stop';
         return 'Engine speed ' + Math.round(s.rpm || 0) + ' rpm, timer ' + run + ', 0 to 100 km/h ' + f2(s.l100) + ', quarter mile ' + f2(s.lq);
       }
-      const ids = face.template === 'tilt' ? ['pitch', 'roll'].concat(face.slots || []) : (face.slots || []);
+      const ids = face.template === 'tilt' ? ['pitch', 'roll'].concat(face.slots || []) : face.template === 'ball' || face.template === 'dial' ? ['hdg'].concat(face.slots || []) : (face.slots || []);
       return ids.map((id) => { const x = this.mv(ctx, id); return x.m.name + ' ' + x.txt + (x.m.unit ? ' ' + x.m.unit : ''); }).join(', ');
     }
   };
@@ -442,6 +715,6 @@
     render: F.render.bind(F), level: F.level.bind(F), describe: F.describe.bind(F), stateOf: F.stateOf.bind(F),
     metric: F.def.bind(F),                    // metric(face, id): the value's definition, with the face's own metrics and limits
     format: (m, v) => F.fmt('', m, v, null),  // a value as the pod writes it
-    cat: CAT, palettes: Object.keys(PAL), colours: PAL, templates: TPL
+    cat: CAT, palettes: Object.keys(PAL), colours: PAL, templates: TPL, icons: ICON
   };
 })(window);

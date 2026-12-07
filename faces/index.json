@@ -71,6 +71,132 @@
       }
     },
     {
+      "file": "dash-ball.obdface",
+      "face": {
+        "name": "Dash ball",
+        "template": "ball",
+        "palette": "ink",
+        "slots": [],
+        "about": "A floating ball compass",
+        "author": "OBDbuddy"
+      }
+    },
+    {
+      "file": "bearing.obdface",
+      "face": {
+        "name": "Bearing",
+        "template": "dial",
+        "palette": "ink",
+        "slots": [
+          "spd",
+          "ect"
+        ],
+        "about": "A compass ring, with speed and coolant inside",
+        "author": "OBDbuddy"
+      }
+    },
+    {
+      "file": "overland.obdface",
+      "face": {
+        "name": "Overland",
+        "template": "custom",
+        "palette": "sand",
+        "slots": [
+          "hdg",
+          "ect",
+          "atf",
+          "spd",
+          "regen"
+        ],
+        "about": "Made in the designer: a compass ring round speed, coolant and gearbox oil",
+        "author": "OBDbuddy",
+        "els": [
+          {
+            "t": "compass",
+            "c": "dim"
+          },
+          {
+            "t": "arc",
+            "id": "ect",
+            "r": 154,
+            "w": 9,
+            "a0": 160,
+            "sw": 70
+          },
+          {
+            "t": "arc",
+            "id": "atf",
+            "r": 154,
+            "w": 9,
+            "a0": 20,
+            "sw": -70
+          },
+          {
+            "t": "label",
+            "id": "spd",
+            "y": 176,
+            "fs": 18,
+            "ls": 4
+          },
+          {
+            "t": "value",
+            "id": "spd",
+            "y": 262,
+            "fs": 110
+          },
+          {
+            "t": "label",
+            "id": "spd",
+            "what": "unit",
+            "y": 296,
+            "fw": 500,
+            "ls": 0
+          },
+          {
+            "t": "label",
+            "id": "ect",
+            "x": 168,
+            "y": 340,
+            "fs": 13,
+            "ls": 2
+          },
+          {
+            "t": "value",
+            "id": "ect",
+            "x": 168,
+            "y": 372,
+            "fs": 32,
+            "u": true,
+            "fit": false
+          },
+          {
+            "t": "label",
+            "id": "atf",
+            "x": 298,
+            "y": 340,
+            "fs": 13,
+            "ls": 2
+          },
+          {
+            "t": "value",
+            "id": "atf",
+            "x": 298,
+            "y": 372,
+            "fs": 32,
+            "u": true,
+            "fit": false
+          },
+          {
+            "t": "lamp",
+            "id": "regen",
+            "y": 128,
+            "r": 7,
+            "c": "acc"
+          }
+        ]
+      }
+    },
+    {
       "file": "boost.obdface",
       "face": {
         "name": "Boost",

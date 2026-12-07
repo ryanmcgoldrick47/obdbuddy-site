@@ -15,10 +15,11 @@
     ['Diesel and turbo', ['boost', 'soot', 'regen']],
     ['Fuel', ['lph', 'econ', 'fuel']],
     ['Battery', ['volt']],
-    ['Slope', ['pitch', 'roll']]
+    ['Direction and slope', ['hdg', 'pitch', 'roll']]
   ];
   const DEFAULT_SLOTS = { hero: ['spd', 'econ'], duo: ['ect', 'atf'], trio: ['atf', 'ect', 'boost'], quad: ['boost', 'egt', 'volt', 'lph'],
-    needle: ['boost', 'egt'], graph: ['egt', 'soot'], tilt: ['spd'], buddy: ['ect', 'atf'], launch: [] };
+    needle: ['boost', 'egt'], graph: ['egt', 'soot'], tilt: ['spd'], ball: ['spd'], dial: ['spd', 'ect'], buddy: ['ect', 'atf'], launch: [] };
+  const COMPASS = { ball: 1, dial: 1 };                       // layouts that show the heading from the pod's compass
   const NEW_FACE = { name: 'My face', template: 'trio', palette: 'ink', slots: ['atf', 'ect', 'boost'] };
   const NEW_ALERT = { on: true, warn: 'chime', alarm: 'beeps', takeover: true };
   const NEW_PROFILE = { name: 'My car', car: '', pids: [], limits: {},
@@ -104,7 +105,7 @@
   const lowSide = (m) => !!m && (m.wl != null || m.al != null) && m.w == null && m.a == null;
   function idsShown(f) {
     if (f.template === 'launch') return [];
-    return uniq((f.template === 'tilt' ? ['pitch', 'roll'] : []).concat(f.slots || []));
+    return uniq((f.template === 'tilt' ? ['pitch', 'roll'] : COMPASS[f.template] ? ['hdg'] : []).concat(f.slots || []));
   }
 
   // ---------- The drive, the signals and the alerts ----------
@@ -185,6 +186,7 @@
     const shownFace = al ? Object.assign({}, f, { name: 'Alert', template: 'hero', slots: [al] }) : f;
     stageFace.innerHTML = FACE.render(shownFace, sig, hist, reduced ? 10 : tick);
     stageFace.setAttribute('aria-label', (al ? nameOf(al) + ' alarm' : face.name + ' face') + ': ' + FACE.describe(shownFace, sig));
+    paintDesign();
     $('quiet').hidden = !al;
     if (al) setNote(nameOf(al) + ' is past its alarm level, so the face hands over to it until it settles.', 'alarm');
     else { const s = stateLine(); setNote(s[0], s[1]); }
@@ -264,6 +266,7 @@
     });
     if (name === 'gallery') loadGallery();
     if (name === 'alerts') renderAlerts();
+    if (name === 'face') paintDesign();
   }
   tabs.forEach((t, i) => {
     t.addEventListener('click', () => showTab(t.id.slice(2)));
@@ -306,7 +309,7 @@
       const t = TPL[id], fc = h('span', { class: 'face', 'aria-hidden': 'true' });
       const inp = h('input', { type: 'radio', name: 'tpl', value: id, checked: face.template === id, onchange: () => setTemplate(id) });
       g.append(h('label', { class: 'opt' }, [inp, fc, h('span', { class: 'name', text: t.name }), h('span', { class: 'about', text: t.about })]));
-      thumb(fc, { name: t.name, template: id, palette: face.palette, slots: DEFAULT_SLOTS[id], shift: 6000 });
+      thumb(fc, id === 'custom' ? customPreview() : { name: t.name, template: id, palette: face.palette, slots: DEFAULT_SLOTS[id], shift: 6000 });
     });
   }
   function buildPalettes() {
@@ -320,7 +323,15 @@
     });
   }
   function setTemplate(id) {
-    const n = TPL[id].slots.length, def = DEFAULT_SLOTS[id];
+    if (id === 'custom') {                                    // your earlier design if there is one, else this face as parts
+      const c = face.els && face.els.length ? { els: face.els, bg: face.bg } : toCustom(face);
+      face = F.cleanFace(Object.assign({}, face, { template: 'custom', els: c.els, bg: c.bg }));
+      resetDesign();
+      changed(true);
+      buildPalettes();
+      return;
+    }
+    const n = TPL[id].slots.length, def = DEFAULT_SLOTS[id] || [];
     const slots = [];
     for (let i = 0; i < n; i++) slots.push(face.slots[i] || def[i] || null);
     face = Object.assign({}, face, { template: id, slots: slots });
@@ -352,12 +363,16 @@
     box.textContent = '';
     $('slotBox').hidden = !t.slots.length;
     $('launchBox').hidden = face.template !== 'launch';
+    $('designBox').hidden = face.template !== 'custom';
+    if (face.template === 'custom') designSide();
     t.slots.forEach((label, i) => {
       const optional = i >= t.need, sel = h('select', { id: 'slot' + i, onchange: (e) => { face.slots[i] = e.target.value || null; changed(); } });
       valueOptions(sel, face.slots[i], optional);
       box.append(h('label', { class: 'field' }, [h('span', { text: label + (optional ? ', optional' : '') }), sel]));
     });
-    $('slotHint').textContent = { graph: 'The graph shows the last minute of its value.', tilt: 'Pitch and roll come from the pod’s own motion sensor.', buddy: 'Mate’s eyes fill with the two values, and Mate reacts to the whole car.', needle: 'The needle’s scale follows the value’s range.' }[face.template] || '';
+    $('slotHint').textContent = { graph: 'The graph shows the last minute of its value.', tilt: 'Pitch and roll come from the pod’s own motion sensor.', buddy: 'Mate’s eyes fill with the two values, and Mate reacts to the whole car.', needle: 'The needle’s scale follows the value’s range.',
+      ball: 'The heading comes from the pod’s own compass. The ball stays level as the car tilts, like a real one.',
+      dial: 'The heading comes from the pod’s own compass. The ring turns so the way you’re heading is at the top.' }[face.template] || '';
     if (face.template === 'launch') { $('fShift').value = face.shift; $('fLights').value = face.lightsFrom; }
   }
   $('fName').addEventListener('input', (e) => { face.name = e.target.value.slice(0, 24) || 'My face'; saveFace(); $('nowFace').textContent = face.name; });
@@ -375,7 +390,7 @@
   // Something about the face changed: keep it, redraw what shows it
   function changed(layout) {
     saveFace();
-    if (layout) { buildLayouts(); buildSlots(); }
+    if (layout) { buildLayouts(); buildSlots(); } else if (isCustom()) designSide();
     buildPins();
     markStop();
     tickOnce(true);
@@ -383,9 +398,489 @@
   function loadFace(f, id) {
     face = F.cleanFace(f);
     currentId = id || null;
+    resetDesign();
     $('fName').value = face.name;
     saveFace();
     buildLayouts(); buildPalettes(); buildSlots(); buildPins(); markStop(); renderMine(); tickOnce(true);
+  }
+
+  // ---------- Face: the designer, for Custom faces ----------
+  // A custom face is a list of parts drawn in order, the last on top (the format is in docs/face-files.md).
+  // The canvas redraws with the drive, as the pod does. Every edit ends in commit(), which cleans the face as a file is cleaned.
+  const EL = F.EL, PALS = FACE.colours, SVGNS = 'http://www.w3.org/2000/svg';
+  const dflt = (s) => (s[0] === 'n' ? s[3] : s[0] === 'b' || s[0] === 'c' ? s[1] : s[0] === 'e' || s[0] === 's' ? s[2] : null);
+  const PART = { value: 'Number', label: 'Label', text: 'Text', arc: 'Arc', bar: 'Bar', needle: 'Needle', ticks: 'Scale', graph: 'Graph', lamp: 'Light', icon: 'Icon', compass: 'Compass', circle: 'Circle', rect: 'Box', line: 'Line' };
+  const GLYPH = {
+    value: '<text x="12" y="17.5" text-anchor="middle" stroke="none" fill="currentColor" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="15">88</text>',
+    label: '<text x="12" y="15.5" text-anchor="middle" stroke="none" fill="currentColor" font-family="Barlow, Arial, sans-serif" font-weight="600" font-size="8.5" letter-spacing="0.6">ECT</text>',
+    text: '<path d="M6 6 h12 M12 6 v13"/>',
+    arc: '<path d="M6.3 17.7 A8 8 0 1 1 17.7 17.7"/>',
+    bar: '<path d="M4 12 h16" opacity=".35" stroke-width="4"/><path d="M4 12 h9" stroke-width="4"/>',
+    needle: '<path d="M6.3 17.7 A8 8 0 1 1 17.7 17.7" opacity=".45"/><path d="M12 12 L16.5 6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
+    ticks: '<path d="M4 12 h3 M6.3 6.3 l2.1 2.1 M12 4 v3 M17.7 6.3 l-2.1 2.1 M20 12 h-3"/>',
+    graph: '<path d="M3 17 L8 11 L12 14 L16 7 L21 10"/>',
+    lamp: '<circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 3 v2 M12 19 v2 M3 12 h2 M19 12 h2"/>',
+    icon: '<path d="' + ((FACE.icons && FACE.icons.bolt) || '') + '"/>',
+    compass: '<circle cx="12" cy="12" r="8.5"/><path d="M12 6.5 L14.2 12 L12 17.5 L9.8 12 Z" fill="currentColor" stroke-width="1"/>',
+    circle: '<circle cx="12" cy="12" r="7.5"/>',
+    rect: '<rect x="4.5" y="7" width="15" height="10" rx="2.5"/>',
+    line: '<path d="M5 18 L19 6"/>'
+  };
+  const ORDER = {
+    value: ['id', 'fs', 'fw', 'ff', 'a', 'ls', 'u', 'fit', 'c', 'al', 'o', 'x', 'y', 'rot'],
+    label: ['id', 'what', 'fs', 'fw', 'ff', 'a', 'ls', 'c', 'o', 'x', 'y', 'rot'],
+    text: ['s', 'fs', 'fw', 'ff', 'a', 'ls', 'c', 'o', 'x', 'y', 'rot'],
+    arc: ['id', 'r', 'w', 'a0', 'sw', 'cap', 'v', 'tr', 'z', 'c', 'al', 'tc', 'o', 'x', 'y'],
+    bar: ['id', 'l', 'w', 'rot', 'cap', 'tr', 'z', 'c', 'al', 'tc', 'o', 'x', 'y'],
+    needle: ['id', 'r', 'w', 'tail', 'hub', 'a0', 'sw', 'c', 'al', 'o', 'x', 'y'],
+    ticks: ['id', 'auto', 'nums', 'r', 'n', 'maj', 'l', 'ml', 'w', 'mw', 'nfs', 'nr', 'a0', 'sw', 'c', 'mc', 'o', 'x', 'y'],
+    graph: ['id', 'wd', 'ht', 'lw', 'fill', 'grid', 'c', 'al', 'o', 'x', 'y'],
+    lamp: ['id', 'ic', 'r', 'c', 'off', 'o', 'x', 'y'],
+    icon: ['ic', 'id', 's', 'rot', 'c', 'al', 'o', 'x', 'y'],
+    compass: ['st', 'r', 'c', 'mc', 'o', 'x', 'y'],
+    circle: ['r', 'w', 'c', 'o', 'x', 'y'],
+    rect: ['wd', 'ht', 'rr', 'w', 'rot', 'c', 'o', 'x', 'y'],
+    line: ['w', 'cap', 'dash', 'c', 'o', 'x', 'y', 'x2', 'y2']
+  };
+  const LABEL = { id: 'Value', what: 'Shows', s: 'Text', x: 'X', y: 'Y', x2: 'End X', y2: 'End Y', fs: 'Size', fw: 'Weight', ff: 'Type', a: 'Align', ls: 'Spacing',
+    u: 'Show the unit', fit: 'Shrink long numbers', r: 'Radius', w: 'Thickness', a0: 'Starts at, °', sw: 'Sweep, °', tr: 'Track', z: 'Warning bands', v: 'Fill to the value',
+    cap: 'Ends', c: 'Colour', tc: 'Track colour', al: 'Amber and red past its levels', o: 'Opacity', rot: 'Rotation, °', l: 'Length', tail: 'Tail', hub: 'Hub',
+    auto: 'Marks from its range', nums: 'Numbers', n: 'Marks', maj: 'Long mark every', ml: 'Long mark length', mw: 'Long mark thickness', nfs: 'Number size',
+    nr: 'Number radius', mc: 'Long mark colour', wd: 'Width', ht: 'Height', lw: 'Line', fill: 'Shade under the line', grid: 'Grid lines', ic: 'Icon',
+    off: 'Colour when off', rr: 'Corners', dash: 'Dashed' };
+  const LABEL_BY = { bar: { rot: 'Angle, °' }, lamp: { r: 'Size', c: 'Colour when on' }, icon: { id: 'Colours from', s: 'Size' }, needle: { r: 'Length' },
+    compass: { st: 'Style', r: 'Size', c: 'Marks colour', mc: 'North colour' },
+    circle: { w: 'Outline, 0 fills it' }, rect: { w: 'Outline, 0 fills it' }, line: { x: 'Start X', y: 'Start Y' },
+    ticks: { id: 'Numbers from', l: 'Mark length', w: 'Mark thickness', c: 'Mark colour' } };
+  const ENUM = {
+    fw: [[300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Heavy']],
+    ff: [['c', 'Condensed'], ['b', 'Standard']],
+    a: [['middle', 'Centre'], ['start', 'Left'], ['end', 'Right']],
+    cap: [['round', 'Round'], ['butt', 'Square']],
+    what: [['lab', 'Short label'], ['unit', 'Unit'], ['name', 'Full name'], ['min', 'Lowest'], ['max', 'Highest']],
+    st: [['ring', 'Ring round the edge'], ['ball', 'Floating ball']]
+  };
+  const ICON_NAMES = { none: 'No icon', temp: 'Temperature', fuel: 'Fuel', battery: 'Battery', drop: 'Oil', turbo: 'Turbo', engine: 'Engine', warn: 'Warning',
+    speed: 'Speed', mountain: 'Hills', clock: 'Clock', bolt: 'Charge', fan: 'Fan', flag: 'Flag', gear: 'Gear', leaf: 'Eco', snow: 'Cold', car: 'Car' };
+  const ROLE = { fg: 'Main', dim: 'Soft', faint: 'Faint', acc: 'Accent', warn: 'Warning', alarm: 'Alarm', cold: 'Cold', go: 'Good' };
+  const STEP = { o: 0.05, w: 0.5, mw: 0.5, lw: 0.5, ls: 0.5 };
+  const NEW_PART = { value: { y: 250 }, label: { y: 160 }, text: { y: 330 }, ticks: { auto: true, nums: true }, lamp: { y: 100 }, icon: { y: 120 }, circle: { r: 40 } };
+  const SIZE_KEYS = { value: ['fs'], label: ['fs'], text: ['fs'], arc: ['r'], bar: ['l'], needle: ['r', 'tail', 'hub'], ticks: ['r', 'nr'], lamp: ['r'], icon: ['s'], compass: ['r'], circle: ['r'] };
+
+  const stage = $('dzStage'), dzFace = $('dzFace'), dzOver = $('dzOver');
+  let sel = -1, drag = null, commitT = 0, lastKey = '', lastAt = 0;
+  const undoS = [], redoS = [], guide = { x: false, y: false };
+  const isCustom = () => face.template === 'custom';
+  const els = () => face.els || (face.els = []);
+  const spec = (e) => EL[e.t] || {};
+  const get = (e, k) => (e[k] != null ? e[k] : spec(e)[k] ? dflt(spec(e)[k]) : null);
+  const clampK = (e, k, v) => { const s = spec(e)[k]; return s && s[0] === 'n' ? Math.round(Math.max(s[1], Math.min(s[2], v)) * 10) / 10 : v; };
+  function glyph(t, path) {
+    const s = document.createElementNS(SVGNS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'g'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = path != null ? path : GLYPH[t] || '';
+    return s;
+  }
+
+  // A built-in layout as parts, placed where that layout draws them, so Custom starts from the face you have
+  function toCustom(f) {
+    const tpl = TPL[f.template] ? f.template : 'hero', def = DEFAULT_SLOTS[tpl] || [], E = [], given = (i) => (f.slots && f.slots[i]) || null;
+    const s = (i) => given(i) || def[i] || 'spd';
+    const lab = (id, x, y, fs, ls, o) => Object.assign({ t: 'label', id: id, x: x, y: y, fs: fs, ls: ls }, o);
+    const unit = (id, x, y, fs) => ({ t: 'label', id: id, what: 'unit', x: x, y: y, fs: fs, fw: 500, ls: 0 });
+    const val = (id, x, y, fs, o) => Object.assign({ t: 'value', id: id, x: x, y: y, fs: fs }, o);
+    const scale = (a0, sw, n, maj, ml) => ({ t: 'ticks', a0: a0, sw: sw, n: n, maj: maj, r: 188, l: 8, ml: ml, w: 3, mw: 3, c: 'dim', mc: 'dim', o: 0.7 });
+    const line = (x, y, x2, y2) => ({ t: 'line', x: x, y: y, x2: x2, y2: y2, w: 2 });
+    const small = (id, x, y, o) => { o = o || {}; E.push(lab(id, x, y - (o.lgap || 44), o.lfs || 17, 3), val(id, x, y, o.fs || 54), unit(id, x, y + (o.ugap || 24), o.ufs || 17)); };
+    if (tpl === 'duo') {
+      [[0, 120, 120, 148], [1, 60, -120, 318]].forEach((c) => { const id = s(c[0]); E.push({ t: 'arc', id: id, a0: c[1], sw: c[2] }, scale(c[1], c[2], 8, 4, 16), lab(id, c[3], 176, 19, 3), val(id, c[3], 262, 96), unit(id, c[3], 296, 22)); });
+      E.push(line(233, 150, 233, 316));
+    } else if (tpl === 'trio') {
+      const id = s(0);
+      E.push({ t: 'arc', id: id, a0: 200, sw: 140 }, scale(200, 140, 14, 7, 16), lab(id, 233, 112, 21, 4), val(id, 233, 214, 118), unit(id, 233, 250, 23), line(110, 286, 356, 286), line(233, 302, 233, 404));
+      small(s(1), 163, 362); small(s(2), 303, 362);
+    } else if (tpl === 'quad') {
+      E.push(line(233, 124, 233, 404), line(96, 266, 370, 266));
+      [[163, 200, 190], [303, 200, 280], [163, 334, 100], [303, 334, 10]].forEach((q, i) => {
+        const id = s(i);
+        E.push({ t: 'arc', id: id, r: 214, w: 9, a0: q[2], sw: 70, z: false });
+        small(id, q[0], q[1], { fs: 60, lgap: 46, ugap: 25, lfs: 16, ufs: 16 });
+      });
+    } else if (tpl === 'needle') {
+      const id = s(0), m = metric(id) || {}, kilo = m.max >= 1000;
+      E.push({ t: 'arc', id: id, r: 205, w: 9, a0: 150, sw: 240, tr: false, v: false }, { t: 'ticks', id: id, auto: true, nums: true, w: 2.5, nfs: 30 }, lab(id, 233, 300, 21, 4),
+        kilo ? { t: 'text', s: ('×1000 ' + (m.unit || '')).trim(), y: 326, fs: 17, fw: 500, ls: 0, c: 'dim' } : unit(id, 233, 326, 17), val(id, 233, 398, 50, { fit: false }));
+      if (given(1)) E.push(lab(given(1), 226, 436, 20, 1, { a: 'end' }), val(given(1), 240, 436, 20, { a: 'start', ff: 'b', u: true, fit: false, c: 'dim', ls: 1 }));
+      E.push({ t: 'needle', id: id, r: 196 });
+    } else if (tpl === 'graph') {
+      const id = s(0);
+      E.push(lab(id, 233, 104, 21, 4), val(id, 233, 190, 100), unit(id, 233, 222, 21), { t: 'graph', id: id, y: 294 },
+        { t: 'text', s: '−60 s', x: 70, y: 364, a: 'start', fs: 15, fw: 500, ls: 0, c: 'dim' }, { t: 'text', s: 'now', x: 396, y: 364, a: 'end', fs: 15, fw: 500, ls: 0, c: 'dim' });
+      if (given(1)) E.push(lab(given(1), 226, 408, 16, 3, { a: 'end' }), val(given(1), 240, 410, 30, { a: 'start', u: true, fit: false }));
+    } else if (tpl === 'ball') {
+      E.push({ t: 'circle', y: 200, r: 182, w: 14, c: '#1A1A1D' }, { t: 'compass', st: 'ball', y: 200, r: 168 }, val('hdg', 233, 418, 34, { u: true, fit: false }));
+      if (given(0)) E.push(lab(given(0), 226, 449, 17, 1, { a: 'end' }), val(given(0), 240, 449, 17, { a: 'start', ff: 'b', u: true, fit: false, c: 'dim', ls: 1 }));
+    } else if (tpl === 'dial') {
+      E.push({ t: 'compass' }, val('hdg', 233, 262, 96, { fit: false }), lab('hdg', 233, 168, 20, 4));
+      const a = given(0), b = given(1), sm = { fs: 38, lgap: 30, ugap: 20, lfs: 13, ufs: 13 };
+      if (a && b) { small(a, 186, 340, sm); small(b, 280, 340, sm); } else if (a || b) small(a || b, 233, 340, sm);
+    } else {                                                  // Hero; the other layouts start from it too
+      const id = given(0) || 'spd', r = 168 * Math.SQRT1_2;   // r: where the hero arc's ends sit, at 135° and 45°
+      E.push({ t: 'arc', id: id }, scale(135, 270, 20, 5, 18),
+        { t: 'label', id: id, what: 'min', x: 233 - r + 4, y: 233 + r + 26, fs: 20, fw: 500, ff: 'c', ls: 0 },
+        { t: 'label', id: id, what: 'max', x: 233 + r - 4, y: 233 + r + 26, fs: 20, fw: 500, ff: 'c', ls: 0 },
+        lab(id, 233, 148, 24, 5), val(id, 233, 282, 156), unit(id, 233, 322, 28));
+      if (tpl === 'hero' && given(1)) E.push(lab(given(1), 233, 384, 15, 3), val(given(1), 233, 422, 36, { u: true, fit: false }));
+    }
+    return { els: E.map(F.cleanEl).filter(Boolean), bg: null };
+  }
+  function customPreview() {
+    const c = isCustom() || (face.els && face.els.length) ? { els: els(), bg: face.bg } : toCustom(face);
+    return { name: 'Custom', template: 'custom', palette: face.palette, els: c.els, bg: c.bg || undefined };
+  }
+  function customThumb() { const fc = document.querySelector('#tplGrid input[value="custom"] + .face'); if (fc) thumb(fc, customPreview()); }
+
+  // Undo keeps whole designs; edits to one setting within a moment count as one step
+  const snapshot = () => JSON.stringify({ els: els(), bg: face.bg || null });
+  function remember(key) {
+    const now = Date.now();
+    if (key && key === lastKey && now - lastAt < 1500) { lastAt = now; return; }
+    lastKey = key || ''; lastAt = now;
+    undoS.push(snapshot()); if (undoS.length > 100) undoS.shift();
+    redoS.length = 0;
+    dzTools();
+  }
+  function restore(s) {
+    const o = JSON.parse(s);
+    face.els = o.els; if (o.bg) face.bg = o.bg; else delete face.bg;
+    if (sel >= face.els.length) sel = face.els.length - 1;
+    lastKey = '';
+    commit();
+  }
+  function undo() { if (!undoS.length) return; redoS.push(snapshot()); restore(undoS.pop()); }
+  function redo() { if (!redoS.length) return; undoS.push(snapshot()); restore(redoS.pop()); }
+  function resetDesign() { sel = -1; drag = null; undoS.length = 0; redoS.length = 0; lastKey = ''; clearTimeout(commitT); commitT = 0; }
+  function commit() {
+    clearTimeout(commitT); commitT = 0;
+    if (!isCustom()) return;
+    face = F.cleanFace(face);
+    changed();
+    customThumb();
+  }
+  function commitSoon() { clearTimeout(commitT); commitT = setTimeout(commit, 450); }
+
+  function select(i) {
+    if (commitT) commit();
+    sel = i;
+    designSide();
+    drawOverlay();
+  }
+  function designSide() {
+    if (!isCustom()) return;
+    if (sel >= els().length) sel = -1;
+    stage.classList.toggle('has-sel', sel >= 0);
+    renderLayers(); buildInspector(); dzTools();
+    $('dzBg').value = (face.bg || '#000000').toLowerCase();
+  }
+  function dzTools() {
+    const n = els().length, has = sel >= 0 && sel < n;
+    $('dzUndo').disabled = !undoS.length; $('dzRedo').disabled = !redoS.length;
+    $('dzDup').disabled = !has || n >= F.MAX_ELS; $('dzUp').disabled = !has || sel >= n - 1; $('dzDown').disabled = !has || sel <= 0;
+    $('dzDel').disabled = !has; $('dzClear').disabled = !n;
+    document.querySelectorAll('#dzAdd button').forEach((b) => { b.disabled = n >= F.MAX_ELS; });
+  }
+
+  // The canvas: the face itself, with a box round the selected part and a dot to resize it
+  function paintDesign() {
+    if (!isCustom() || $('p-face').hidden) return;
+    dzFace.innerHTML = FACE.render(composed(face), sig, hist, reduced ? 10 : tick, { tag: true });
+    drawOverlay();
+  }
+  function bboxOf(i) {
+    const g = dzFace.querySelector('[data-i="' + i + '"]');
+    if (!g) return null;
+    try { const b = g.getBBox(); return b.width || b.height ? b : null; } catch (e) { return null; }
+  }
+  function drawOverlay() {
+    let s = '';
+    const e = sel >= 0 ? els()[sel] : null, n1 = (v) => Math.round(v * 10) / 10;
+    const dot = (x, y, k, end) => '<circle class="hdl" cx="' + n1(x) + '" cy="' + n1(y) + '" r="10"/><circle class="hit' + (end ? ' end' : '') + '" data-h="' + k + '" cx="' + n1(x) + '" cy="' + n1(y) + '" r="26"/>';
+    if (e) {
+      const b = bboxOf(sel), p = 7;
+      if (b) s += '<rect class="box" x="' + n1(b.x - p) + '" y="' + n1(b.y - p) + '" width="' + n1(b.width + 2 * p) + '" height="' + n1(b.height + 2 * p) + '" rx="8"/>';
+      else { const x = get(e, 'x'), y = get(e, 'y'); s += '<path class="cross" d="M' + (x - 14) + ' ' + y + ' h28 M' + x + ' ' + (y - 14) + ' v28"/>'; }
+      if (e.t === 'line') s += dot(get(e, 'x'), get(e, 'y'), 'a', true) + dot(get(e, 'x2'), get(e, 'y2'), 'b', true);
+      else if (b) s += dot(b.x + b.width + p, b.y + b.height + p, 'size');
+    }
+    if (guide.x) s += '<line class="guide" x1="233" y1="-40" x2="233" y2="506"/>';
+    if (guide.y) s += '<line class="guide" x1="-40" y1="233" x2="506" y2="233"/>';
+    dzOver.innerHTML = s;
+  }
+  const toFace = (ev) => { const r = stage.getBoundingClientRect(); return { x: (ev.clientX - r.left) * 466 / r.width, y: (ev.clientY - r.top) * 466 / r.height }; };
+  // The part under the pointer: one it touches, else the smallest whose box it is in (thin lines and empty arcs are hard to hit)
+  function hitTest(ev, p) {
+    const g = ev.target && ev.target.closest ? ev.target.closest('[data-i]') : null;
+    if (g && dzFace.contains(g)) return +g.getAttribute('data-i');
+    let best = -1, area = Infinity;
+    dzFace.querySelectorAll('[data-i]').forEach((n) => {
+      let b;
+      try { b = n.getBBox(); } catch (e) { return; }
+      const pad = 10;
+      if (p.x < b.x - pad || p.x > b.x + b.width + pad || p.y < b.y - pad || p.y > b.y + b.height + pad) return;
+      const a = (b.width + pad) * (b.height + pad);
+      if (a < area) { area = a; best = +n.getAttribute('data-i'); }
+    });
+    return best;
+  }
+  function snapC(v, axis) { if (Math.abs(v - 233) < 5) { guide[axis] = true; return 233; } return Math.round(v); }
+  // Resizing scales with the dot's distance from the box's far corner, so a part grows as its box would
+  function resizePart(e, e0, p, p0, far) {
+    if (e.t === 'rect' || e.t === 'graph') {
+      e.wd = clampK(e, 'wd', Math.round(get(e0, 'wd') + 2 * (p.x - p0.x)));
+      e.ht = clampK(e, 'ht', Math.round(get(e0, 'ht') + 2 * (p.y - p0.y)));
+      return;
+    }
+    const c = far || { x: get(e0, 'x'), y: get(e0, 'y') }, k = Math.hypot(p.x - c.x, p.y - c.y) / Math.max(6, Math.hypot(p0.x - c.x, p0.y - c.y));
+    (SIZE_KEYS[e.t] || []).forEach((key) => { e[key] = clampK(e, key, Math.round(get(e0, key) * k)); });
+  }
+  stage.addEventListener('pointerdown', (ev) => {
+    if (!isCustom() || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    if (commitT) commit();
+    const p = toFace(ev), hk = ev.target.closest ? ev.target.closest('[data-h]') : null, had = sel >= 0;
+    if (hk && had) {
+      const b = bboxOf(sel);
+      drag = { kind: hk.getAttribute('data-h'), p0: p, e0: clone(els()[sel]), moved: false, far: b ? { x: b.x - 7, y: b.y - 7 } : null };
+    } else {
+      const i = hitTest(ev, p);
+      if (i !== sel) select(i);
+      if (i < 0 || (ev.pointerType === 'touch' && !had)) return;   // a first tap only selects, so a finger can still scroll the page
+      drag = { kind: 'move', p0: p, e0: clone(els()[i]), moved: false };
+    }
+    drag.id = ev.pointerId;
+    try { stage.setPointerCapture(ev.pointerId); } catch (e) { /* the drag still works without capture */ }
+  });
+  stage.addEventListener('pointermove', (ev) => {
+    if (!drag || ev.pointerId !== drag.id) return;
+    const e = els()[sel], e0 = drag.e0, p = toFace(ev);
+    let dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
+    if (!e) return;
+    if (!drag.moved) { if (Math.hypot(dx, dy) < 3) return; drag.moved = true; remember(); }
+    guide.x = guide.y = false;
+    if (drag.kind === 'move') {
+      if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+      const nx = snapC(get(e0, 'x') + dx, 'x'), ny = snapC(get(e0, 'y') + dy, 'y');
+      e.x = clampK(e, 'x', nx); e.y = clampK(e, 'y', ny);
+      if (e.t === 'line') { e.x2 = clampK(e, 'x2', get(e0, 'x2') + nx - get(e0, 'x')); e.y2 = clampK(e, 'y2', get(e0, 'y2') + ny - get(e0, 'y')); }
+    } else if (drag.kind === 'a' || drag.kind === 'b') {
+      const kx = drag.kind === 'a' ? 'x' : 'x2', ky = drag.kind === 'a' ? 'y' : 'y2';
+      e[kx] = clampK(e, kx, snapC(p.x, 'x')); e[ky] = clampK(e, ky, snapC(p.y, 'y'));
+    } else resizePart(e, e0, p, drag.p0, drag.far);
+    paintDesign();
+    fillInspector();
+  });
+  const endDrag = (ev) => {
+    if (!drag || (ev && ev.pointerId !== drag.id)) return;
+    const moved = drag.moved;
+    drag = null; guide.x = guide.y = false;
+    if (moved) commit(); else drawOverlay();
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+  stage.addEventListener('dblclick', () => { const e = els()[sel]; if (e && e.t === 'text' && $('dz-s')) { $('dz-s').focus(); $('dz-s').select(); } });
+  function keys(ev) {
+    const mod = ev.ctrlKey || ev.metaKey, k = ev.key;
+    if (mod && (k === 'z' || k === 'Z')) { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
+    if (mod && (k === 'y' || k === 'Y')) { ev.preventDefault(); redo(); return; }
+    if (sel < 0) return;
+    if (ev.currentTarget !== stage && (!document.activeElement || document.activeElement.id !== 'dzL' + sel)) return;   // in the list, keys act on the selected row
+    if (mod && (k === 'd' || k === 'D')) { ev.preventDefault(); dupPart(); return; }
+    if (k === 'Delete' || (k === 'Backspace' && ev.currentTarget === stage)) { ev.preventDefault(); delPart(); return; }
+    if (ev.currentTarget !== stage) return;
+    const st = ev.shiftKey ? 10 : 1, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[k];
+    if (mv) {
+      ev.preventDefault();
+      remember('nudge' + sel);
+      const e = els()[sel];
+      e.x = clampK(e, 'x', get(e, 'x') + mv[0]); e.y = clampK(e, 'y', get(e, 'y') + mv[1]);
+      if (e.t === 'line') { e.x2 = clampK(e, 'x2', get(e, 'x2') + mv[0]); e.y2 = clampK(e, 'y2', get(e, 'y2') + mv[1]); }
+      paintDesign(); fillInspector(); commitSoon();
+    } else if (k === 'Escape') select(-1);
+  }
+  stage.addEventListener('keydown', keys);
+  $('dzLayers').addEventListener('keydown', keys);
+
+  // Adding, copying, ordering and removing parts
+  function addPart(t) {
+    if (els().length >= F.MAX_ELS) { say('A face holds up to ' + F.MAX_ELS + ' parts.', 'bad'); return; }
+    remember();
+    const e = Object.assign({ t: t }, NEW_PART[t] || {}), first = (face.slots || []).find((id) => id) || 'spd';
+    if (EL[t].id) e.id = first;
+    if (t === 'lamp') e.ic = 'warn';
+    face.els.push(e);
+    sel = face.els.length - 1;
+    commit();
+  }
+  function dupPart() {
+    const e = els()[sel];
+    if (!e || els().length >= F.MAX_ELS) return;
+    remember();
+    const c = clone(e);
+    c.x = get(e, 'x') + 14; c.y = get(e, 'y') + 14;
+    if (e.t === 'line') { c.x2 = get(e, 'x2') + 14; c.y2 = get(e, 'y2') + 14; }
+    face.els.splice(sel + 1, 0, c);
+    sel++;
+    commit();
+  }
+  function movePart(d) {
+    const a = els(), j = sel + d;
+    if (sel < 0 || j < 0 || j >= a.length) return;
+    remember();
+    const t = a[sel]; a[sel] = a[j]; a[j] = t; sel = j;
+    commit();
+  }
+  function delPart() {
+    const e = els()[sel];
+    if (!e) return;
+    remember();
+    face.els.splice(sel, 1);
+    sel = -1;
+    commit();
+    say('Deleted the ' + PART[e.t].toLowerCase() + '.', '', { label: 'Undo', fn: undo });
+    stage.focus({ preventScroll: true });
+  }
+  Object.keys(PART).forEach((t) => $('dzAdd').append(h('button', { type: 'button', onclick: () => addPart(t) }, [glyph(t), h('span', { text: PART[t] })])));
+  $('dzUndo').addEventListener('click', undo);
+  $('dzRedo').addEventListener('click', redo);
+  $('dzDup').addEventListener('click', dupPart);
+  $('dzUp').addEventListener('click', () => movePart(1));
+  $('dzDown').addEventListener('click', () => movePart(-1));
+  $('dzDel').addEventListener('click', delPart);
+  $('dzClear').addEventListener('click', () => {
+    if (!els().length) return;
+    remember(); face.els = []; sel = -1; commit();
+    say('Cleared the face.', '', { label: 'Undo', fn: undo });
+  });
+  $('dzBg').addEventListener('input', (ev) => { remember('bg'); face.bg = ev.target.value.toUpperCase(); paintDesign(); });
+  $('dzBg').addEventListener('change', commit);
+  $('dzBgReset').addEventListener('click', () => { if (!face.bg) return; remember(); delete face.bg; commit(); });
+
+  // The parts list, top first
+  function partDetail(e) {
+    const g = (k) => get(e, k);
+    switch (e.t) {
+      case 'text': return '“' + g('s') + '”';
+      case 'label': return nameOf(g('id')) + ', ' + (ENUM.what.find((w) => w[0] === g('what')) || ['', ''])[1].toLowerCase();
+      case 'icon': return ICON_NAMES[g('ic')] + (g('id') ? ', ' + nameOf(g('id')) : '');
+      case 'ticks': return g('id') ? nameOf(g('id')) : g('n') + ' marks';
+      case 'compass': return g('st') === 'ball' ? 'Floating ball' : 'Ring round the edge';
+      case 'circle': return 'Radius ' + g('r');
+      case 'rect': return g('wd') + ' × ' + g('ht');
+      case 'line': return 'Length ' + Math.round(Math.hypot(g('x2') - g('x'), g('y2') - g('y')));
+      default: return nameOf(g('id'));
+    }
+  }
+  function renderLayers() {
+    const ol = $('dzLayers'), a = els(), act = document.activeElement, had = act && ol.contains(act) ? act.id : '';
+    ol.textContent = '';
+    $('dzCount').textContent = a.length + (a.length === 1 ? ' part' : ' parts') + (a.length >= F.MAX_ELS ? ', the most a face holds' : '');
+    if (!a.length) ol.append(h('li', { class: 'none', text: 'Nothing on the face yet. Add a part to start.' }));
+    for (let i = a.length - 1; i >= 0; i--) {
+      ol.append(h('li', null, [h('button', { type: 'button', id: 'dzL' + i, 'aria-pressed': String(i === sel), onclick: () => select(i) },
+        [glyph(a[i].t), h('span', { class: 'n', text: PART[a[i].t] }), h('span', { class: 'd', text: partDetail(a[i]) })])]));
+    }
+    if (had && $(had)) $(had).focus({ preventScroll: true });
+    const on = sel >= 0 ? $('dzL' + sel) : null;
+    if (on) {
+      const li = on.parentNode;
+      if (li.offsetTop < ol.scrollTop) ol.scrollTop = li.offsetTop;
+      else if (li.offsetTop + li.offsetHeight > ol.scrollTop + ol.clientHeight) ol.scrollTop = li.offsetTop + li.offsetHeight - ol.clientHeight;
+    }
+  }
+
+  // The selected part's settings
+  function setPart(k, v, live) {
+    const e = els()[sel];
+    if (!e) return;
+    remember('f' + sel + k);
+    if (v == null || v === '') delete e[k]; else e[k] = v;
+    if (live) paintDesign(); else commit();
+  }
+  function hiddenField(e, k) {
+    const g = (x) => get(e, x);
+    if (e.t === 'ticks') {
+      if ((k === 'auto' || k === 'nums') && !g('id')) return true;
+      if ((k === 'n' || k === 'maj') && g('auto') && g('id')) return true;
+      if ((k === 'nfs' || k === 'nr') && !(g('nums') && g('id'))) return true;
+    }
+    if ((e.t === 'arc' || e.t === 'bar') && k === 'tc' && !g('tr')) return true;
+    return e.t === 'icon' && k === 'al' && !g('id');
+  }
+  function colourField(k, v, label) {
+    const pal = PALS[face.palette] || PALS.ink, own = typeof v === 'string' && v.charAt(0) === '#', row = h('div', { class: 'sws' });
+    F.COLOURS.forEach((c) => row.append(h('button', { type: 'button', class: 'sw', style: 'background:' + pal[c], title: ROLE[c], 'aria-label': ROLE[c], 'aria-pressed': String(v === c), onclick: () => setPart(k, c) })));
+    const pick = h('input', { type: 'color', id: 'dz-' + k, value: own ? v.toLowerCase() : '#ffffff', 'aria-label': label + ', your own colour' });
+    pick.addEventListener('input', () => setPart(k, pick.value.toUpperCase(), true));
+    pick.addEventListener('change', () => setPart(k, pick.value.toUpperCase()));
+    row.append(h('label', { class: 'sw own' + (own ? ' on' : ''), title: 'Your own colour', style: own ? 'background:' + v : null }, [pick]));
+    return h('div', { class: 'dz-c wide', role: 'group', 'aria-label': label }, [h('span', { text: label }), row]);
+  }
+  function iconField(e, k, v, label) {
+    const row = h('div', { class: 'dz-icons' });
+    (e.t === 'lamp' ? ['none'].concat(F.ICONS) : F.ICONS).forEach((ic) => row.append(h('button', { type: 'button', title: ICON_NAMES[ic], 'aria-label': ICON_NAMES[ic], 'aria-pressed': String(v === ic), onclick: () => setPart(k, ic) },
+      [glyph(null, ic === 'none' ? '<circle cx="12" cy="12" r="8" opacity=".5"/><path d="M6.5 17.5 L17.5 6.5" opacity=".5"/>' : '<path d="' + (FACE.icons[ic] || '') + '"/>')])));
+    return h('div', { class: 'dz-i wide', role: 'group', 'aria-label': label }, [h('span', { text: label }), row]);
+  }
+  function field(e, k) {
+    const s = spec(e)[k];
+    if (!s || hiddenField(e, k)) return null;
+    const v = get(e, k), id = 'dz-' + k, label = (LABEL_BY[e.t] && LABEL_BY[e.t][k]) || LABEL[k] || k;
+    if (s[0] === 'n') {
+      const step = STEP[k] || 1;
+      const num = h('input', { type: 'number', id: id, 'data-k': k, min: s[1], max: s[2], step: step, value: v, inputmode: 'decimal' });
+      const rng = h('input', { type: 'range', 'data-k': k, min: s[1], max: s[2], step: step, value: v, tabindex: '-1', 'aria-hidden': 'true' });
+      num.addEventListener('input', () => { const n = parseFloat(num.value); if (isFinite(n)) { rng.value = n; setPart(k, n, true); } });
+      num.addEventListener('change', () => { const n = parseFloat(num.value); setPart(k, isFinite(n) ? n : null); });
+      rng.addEventListener('input', () => { num.value = rng.value; setPart(k, +rng.value, true); });
+      rng.addEventListener('change', () => setPart(k, +rng.value));
+      return h('div', { class: 'dz-f' }, [h('label', { for: id, text: label }), num, rng]);
+    }
+    if (s[0] === 'b') return h('label', { class: 'dz-k' }, [h('input', { type: 'checkbox', id: id, checked: !!v, onchange: (ev) => setPart(k, ev.target.checked) }), label]);
+    if (s[0] === 'c') return colourField(k, v, label);
+    if (k === 'ic') return iconField(e, k, v, label);
+    if (s[0] === 's') {
+      const inp = h('input', { type: 'text', id: id, maxlength: s[1], value: v, autocomplete: 'off', spellcheck: 'false' });
+      inp.addEventListener('input', () => setPart(k, inp.value, true));
+      inp.addEventListener('change', () => setPart(k, inp.value.trim() || null));
+      return h('label', { class: 'dz-e wide' }, [h('span', { text: label }), inp]);
+    }
+    if (s[0] === 'id' || s[0] === 'ido') {
+      const menu = h('select', { id: id, onchange: (ev) => setPart(k, ev.target.value || null) });
+      valueOptions(menu, v, s[0] === 'ido');
+      return h('label', { class: 'dz-e' }, [h('span', { text: label }), menu]);
+    }
+    const opts = ENUM[k] || s[1].map((x) => [x, String(x)]);
+    const menu = h('select', { id: id, onchange: (ev) => { const o = opts.find((x) => String(x[0]) === ev.target.value); setPart(k, o ? o[0] : null); } });
+    opts.forEach((o) => menu.append(h('option', { value: String(o[0]), text: o[1], selected: o[0] === v })));
+    return h('label', { class: 'dz-e' }, [h('span', { text: label }), menu]);
+  }
+  function buildInspector() {
+    const box = $('dzInsp'), act = document.activeElement, had = act && box.contains(act) ? act.id : '';
+    box.textContent = '';
+    const e = sel >= 0 ? els()[sel] : null;
+    if (!e) { box.append(h('p', { class: 'hint', text: els().length ? 'Select a part on the face or in the list to change it.' : 'Add a part above to start your face.' })); return; }
+    const grid = h('div', { class: 'dz-grid' });
+    (ORDER[e.t] || []).forEach((k) => { const f = field(e, k); if (f) grid.append(f); });
+    box.append(h('h3', null, [glyph(e.t), PART[e.t]]), grid);
+    if (had && $(had)) $(had).focus({ preventScroll: true });
+  }
+  function fillInspector() {
+    const e = sel >= 0 ? els()[sel] : null;
+    if (!e) return;
+    document.querySelectorAll('#dzInsp input[data-k]').forEach((inp) => {
+      if (inp === document.activeElement) return;
+      const v = get(e, inp.getAttribute('data-k'));
+      if (v != null) inp.value = v;
+    });
   }
 
   // ---------- Your faces ----------

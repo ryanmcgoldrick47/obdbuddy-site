@@ -1,0 +1,15 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Bearing",
+    "template": "dial",
+    "palette": "ink",
+    "slots": [
+      "spd",
+      "ect"
+    ],
+    "about": "A compass ring, with speed and coolant inside",
+    "author": "OBDbuddy"
+  }
+}

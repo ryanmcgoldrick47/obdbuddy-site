@@ -223,6 +223,66 @@ legend { padding: 0; margin-bottom: 12px; font-family: var(--condensed); font-we
 .podfaces .face { position: relative; width: 44px; flex: none; }
 .podfaces li.on .what b::after { content: "  on screen"; font-weight: 500; color: var(--signal-text); font-size: 0.85rem; }
 
+/* The designer, for Custom faces */
+.dz { display: flex; flex-wrap: wrap; gap: 22px 28px; align-items: flex-start; }
+.dz-stagebox { flex: 0 0 auto; width: min(100%, 352px); display: flex; flex-direction: column; gap: 14px; }
+.dz-stage { position: relative; margin: 9px; aspect-ratio: 1; border-radius: 50%; background: #000; box-shadow: 0 0 0 8px #2A2A2E, 0 0 0 9px #4A4A50, 0 18px 34px rgba(25, 25, 27, 0.22); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.dz-stage.has-sel { touch-action: none; }
+.dz-stage:focus-visible { outline: 3px solid var(--signal); outline-offset: 14px; }
+.dz-face { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
+.dz-face svg { display: block; width: 100%; height: 100%; }
+.dz-face [data-i] { cursor: move; }
+.dz-over { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.dz-over .box { fill: none; stroke: var(--signal); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.dz-over .cross { stroke: var(--signal); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.dz-over .hdl { fill: var(--signal); stroke: #FFFFFF; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.dz-over .hit { fill: transparent; pointer-events: all; cursor: nwse-resize; }
+.dz-over .hit.end { cursor: grab; }
+.dz-over .guide { stroke: #5AA9FF; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.dz-side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+svg.g { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dz-add { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.dz-add button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--field); color: var(--ink); font-size: 0.92rem; font-weight: 500; cursor: pointer; text-align: left; }
+.dz-add button:hover { border-color: var(--ink); }
+.dz-add button:disabled { opacity: 0.45; cursor: not-allowed; border-color: var(--rule); }
+.dz-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.dz-tools .btn { min-height: 36px; padding: 0 13px; font-size: 0.88rem; }
+.dz-layhead { display: flex; align-items: baseline; gap: 10px; }
+.dz-layhead span { font-size: 0.85rem; color: var(--muted); }
+.dz-layers { position: relative; list-style: none; margin: -8px 0 0; padding: 0; max-height: 268px; overflow-y: auto; border-top: 1px solid var(--rule); scrollbar-width: thin; }
+.dz-layers button { width: 100%; display: grid; grid-template-columns: 20px auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--rule); background: none; color: var(--ink); text-align: left; cursor: pointer; font-size: 0.92rem; }
+.dz-layers button:hover { background: rgba(255, 255, 255, 0.35); }
+.dz-layers button[aria-pressed="true"] { background: var(--field); box-shadow: inset 3px 0 0 var(--signal); }
+.dz-layers .n { font-weight: 600; }
+.dz-layers .d { color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dz-layers .none { padding: 12px 10px; font-size: 0.92rem; color: var(--muted); border-bottom: 1px solid var(--rule); }
+.dz-bg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 0.95rem; }
+.dz-bg label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.dz-bg .btn { min-height: 36px; font-size: 0.88rem; }
+input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid var(--rule); border-radius: 8px; background: var(--field); cursor: pointer; }
+.dz-insp { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 20px; border-radius: 16px; background: var(--paper-deep); }
+.dz-insp h3 { display: flex; align-items: center; gap: 10px; }
+.dz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 14px 18px; align-items: end; }
+.dz-grid .wide { grid-column: 1 / -1; }
+.dz-f { display: grid; grid-template-columns: minmax(0, 1fr) 78px; align-items: center; gap: 4px 8px; }
+.dz-f label, .dz-e span, .dz-c > span, .dz-i > span { font-size: 0.86rem; color: var(--muted); }
+.dz-f input[type=number] { min-height: 36px; padding: 4px 8px; border-radius: 8px; }
+.dz-f input[type=range] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--ink); }
+.dz-e { display: flex; flex-direction: column; gap: 4px; }
+.dz-e select, .dz-e input { min-height: 38px; padding: 4px 10px; border-radius: 8px; }
+.dz-k { display: flex; align-items: center; gap: 8px; min-height: 38px; font-size: 0.92rem; cursor: pointer; }
+.dz-k input { width: 18px; height: 18px; flex: none; accent-color: var(--ink); }
+.dz-c, .dz-i { display: flex; flex-direction: column; gap: 6px; }
+.sws { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sw { position: relative; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--paper-deep); box-shadow: 0 0 0 1.5px #B4AEA2; padding: 0; cursor: pointer; }
+.sw[aria-pressed="true"], .sw.on { box-shadow: 0 0 0 2.5px var(--ink); }
+.sw.own { display: grid; place-items: center; background: conic-gradient(#FF3B30, #FFB21E, #3DD68C, #5AA9FF, #B36BFF, #FF3B30); overflow: hidden; }
+.sw.own input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.sw.own:focus-within { outline: 3px solid var(--signal); outline-offset: 2px; }
+.dz-icons { display: flex; flex-wrap: wrap; gap: 6px; }
+.dz-icons button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--field); color: var(--ink); cursor: pointer; }
+.dz-icons button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+
 @media (max-width: 960px) {
   .top { padding: 0 20px; height: 60px; }
   .top h1 { font-size: 1.3rem; padding-left: 12px; }
@@ -308,6 +368,37 @@ legend { padding: 0; margin-bottom: 12px; font-family: var(--condensed); font-we
       <fieldset>
         <legend>Colours</legend>
         <div class="pal-row" id="palRow"></div>
+      </fieldset>
+      <fieldset id="designBox" hidden>
+        <legend>Design</legend>
+        <div class="dz">
+          <div class="dz-stagebox">
+            <div class="dz-stage" id="dzStage" tabindex="0" aria-label="Your face. Select a part, then drag it or move it with the arrow keys." aria-describedby="dzHelp">
+              <div class="dz-face" id="dzFace"></div>
+              <svg class="dz-over" id="dzOver" viewBox="0 0 466 466" aria-hidden="true"></svg>
+            </div>
+            <p class="hint" id="dzHelp">Drag a part to move it and its orange dot to resize it. Arrow keys nudge the selected part, Shift moves it further. Ctrl+Z undoes.</p>
+          </div>
+          <div class="dz-side">
+            <div class="dz-add" id="dzAdd" role="group" aria-label="Add a part"></div>
+            <div class="dz-tools" role="group" aria-label="Edit">
+              <button type="button" class="btn" id="dzUndo">Undo</button>
+              <button type="button" class="btn" id="dzRedo">Redo</button>
+              <button type="button" class="btn" id="dzDup">Duplicate</button>
+              <button type="button" class="btn" id="dzUp">Forward</button>
+              <button type="button" class="btn" id="dzDown">Back</button>
+              <button type="button" class="btn" id="dzDel">Delete</button>
+            </div>
+            <div class="dz-layhead"><h3>Parts</h3><span id="dzCount"></span></div>
+            <ol class="dz-layers" id="dzLayers" aria-label="Parts, top first"></ol>
+            <div class="dz-bg">
+              <label><input type="color" id="dzBg" value="#000000"> Background</label>
+              <button type="button" class="btn quiet-btn" id="dzBgReset">Black</button>
+              <button type="button" class="btn quiet-btn" id="dzClear">Clear the face</button>
+            </div>
+          </div>
+        </div>
+        <div class="dz-insp" id="dzInsp"></div>
       </fieldset>
       <fieldset id="slotBox">
         <legend>Values</legend>

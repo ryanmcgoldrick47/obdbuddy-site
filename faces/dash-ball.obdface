@@ -1,0 +1,12 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Dash ball",
+    "template": "ball",
+    "palette": "ink",
+    "slots": [],
+    "about": "A floating ball compass",
+    "author": "OBDbuddy"
+  }
+}

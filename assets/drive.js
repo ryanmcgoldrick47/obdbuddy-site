@@ -19,7 +19,7 @@
     const o = {
       spd: 104 + 3 * S(t / 7), rpm: 1760 + 70 * S(t / 5), ect: 89, atf: 80, boost: 40 + 10 * S(t / 4),
       egt: 345 + 25 * S(t / 6), volt: 14.0, iat: 24, load: 46 + 6 * S(t / 4), lph: 10.2 + 1.5 * S(t / 4),
-      fuel: 62, pitch: 0.5 * S(t / 11), roll: 0.8 * S(t / 9), glat: 0.04 * S(t / 6)
+      fuel: 62, pitch: 0.5 * S(t / 11), roll: 0.8 * S(t / 9), glat: 0.04 * S(t / 6), hdg: 286 + 16 * S(t / 23) + 5 * S(t / 7)
     };
     if (sc === 'tow') {
       const climb = t < 80, k = 1 - Math.exp(-t / 20), after = Math.max(0, t - 80);
@@ -31,24 +31,28 @@
       o.boost = climb ? 128 + 10 * S(t / 3) : 55 + 8 * S(t / 4);
       o.egt = climb ? 640 + 60 * k + 15 * S(t / 3.5) : Math.max(380, 700 - after * 6);
       o.lph = climb ? 26 + 2 * S(t / 3) : 12; o.pitch = climb ? 6 + 0.8 * S(t / 6) : 0.5;
+      o.hdg = 150 + 55 * S(t / 13) + 8 * S(t / 4);                // switchbacks up the range
     } else if (sc === 'cold') {
       const warm = t >= 22, d = Math.max(0, t - 22);
       o.ect = 18 + 66 * (1 - Math.exp(-t / 40)); o.atf = 16 + 54 * (1 - Math.exp(-t / 75));
       o.rpm = t < 10 ? 1150 : warm ? 1450 + 150 * S(t / 3) : 780;
       o.spd = warm ? Math.min(50, d * 2.5) : 0; o.boost = warm ? 22 + 6 * S(t / 3) : 2;
       o.egt = 150 + Math.min(t, 80) * 2.4; o.volt = 14.4; o.lph = warm ? 6 + S(t / 3) : 1.2; o.pitch = 0.3; o.roll = 0.2; o.glat = warm ? 0.05 * S(t / 4) : 0;
+      o.hdg = warm ? 40 + 95 * (1 - Math.exp(-d / 8)) : 40;      // out of the driveway and onto the road
     } else if (sc === 'regen') {
       o.egt = regen ? 585 + 15 * S(t / 3) : 350 + 15 * S(t / 6);
       o.spd = 92 + 2 * S(t / 6); o.rpm = 1720 + 50 * S(t / 5); o.ect = 90; o.atf = 81; o.boost = 42 + 8 * S(t / 4);
-      o.lph = regen ? 12.5 + S(t / 4) : 9.6 + S(t / 4);
+      o.lph = regen ? 12.5 + S(t / 4) : 9.6 + S(t / 4); o.hdg = 95 + 7 * S(t / 17);
     } else if (sc === 'crawl') {
       o.spd = 4 + 1.5 * S(t / 3); o.rpm = 1350 + 220 * S(t / 2.5); o.boost = 18 + 10 * S(t / 2.5); o.egt = 360 + 30 * S(t / 4);
       o.ect = 94; o.atf = 90 + Math.min(t, 120) * 0.05; o.lph = 4 + 1.5 * S(t / 2.5);
       o.pitch = 26 * S(t / 9) + 6 * S(t / 2.3); o.roll = 20 * S(t / 7 + 1) + 5 * S(t / 1.7); o.glat = 0.05 * S(t / 3);
+      o.hdg = 200 + 140 * S(t / 15) + 35 * S(t / 4.5);           // a winding track, all round the compass
     } else if (sc === 'park') {
       o.spd = 0; o.rpm = 740 + 15 * S(t / 2); o.boost = 0; o.egt = Math.max(180, 330 - t * 2); o.ect = 88; o.atf = 74;
-      o.lph = 0.9; o.load = 18; o.pitch = 1.2; o.roll = -0.6; o.glat = 0;
+      o.lph = 0.9; o.load = 18; o.pitch = 1.2; o.roll = -0.6; o.glat = 0; o.hdg = 312;
     }
+    o.hdg = ((o.hdg % 360) + 360) % 360;
     return o;
   }
   const AMP = { spd: 0.5, rpm: 18, ect: 0.12, atf: 0.12, boost: 1.6, egt: 3, volt: 0.015, iat: 0.1, load: 1.2, lph: 0.25, pitch: 0.25, roll: 0.25, glat: 0.008 };
@@ -64,6 +68,11 @@
     else soot = Math.min(95, soot + 0.004 * dt);
     const tg = target(s.scen, t, regen), sig = {};
     Object.keys(tg).forEach((k) => {
+      if (k === 'hdg') {                                     // the heading eases the short way round
+        const pv = s.sig.hdg, d = pv == null ? 0 : ((tg.hdg - pv) % 360 + 540) % 360 - 180, v = (pv == null ? tg.hdg : pv + d * 0.3) + (Math.random() - 0.5) * 0.6;
+        sig.hdg = ((v % 360) + 360) % 360;
+        return;
+      }
       const pv = s.sig[k], b = pv == null ? tg[k] : pv + (tg[k] - pv) * 0.3;
       sig[k] = b + (AMP[k] ? (Math.random() - 0.5) * AMP[k] : 0);
     });

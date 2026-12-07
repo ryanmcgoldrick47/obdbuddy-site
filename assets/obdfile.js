@@ -4,12 +4,59 @@
 (function (root) {
   'use strict';
 
-  const TEMPLATES = ['hero', 'duo', 'trio', 'quad', 'needle', 'graph', 'tilt', 'buddy', 'launch'];
+  const TEMPLATES = ['hero', 'duo', 'trio', 'quad', 'needle', 'graph', 'tilt', 'ball', 'dial', 'buddy', 'launch', 'custom'];
   const PALETTES = ['ink', 'sand', 'ice', 'night'];
   const VERSION = 1;
   const ID = /^[a-z][a-z0-9_]{0,15}$/;           // value ids: the catalogue's (spd, ect...) or a profile's own (x_...)
   const CUSTOM = /^x_[a-z0-9_]{1,14}$/;          // a profile's own values always start with x_
   const SOUND = /^(chime|beeps|airhorn|boing|wahwah|rimshot|none|my_[a-z0-9_]{1,24})$/;
+
+  // ---------- Custom faces: a list of elements drawn in order on the 466 x 466 face ----------
+  // Each key: ['n', lowest, highest, default] a number, ['b', default] yes/no, ['c', default] a colour (a palette
+  // role or #rrggbb), ['e', [choices], default], ['s', longest, default] text, ['id'] a value, ['ido'] a value or none.
+  // Files keep only what differs from the default. The renderer (face.js) reads the defaults from here.
+  const COLOURS = ['fg', 'dim', 'faint', 'acc', 'warn', 'alarm', 'cold', 'go'];
+  const ICONS = ['temp', 'fuel', 'battery', 'drop', 'turbo', 'engine', 'warn', 'speed', 'mountain', 'clock', 'bolt', 'fan', 'flag', 'gear', 'leaf', 'snow', 'car'];
+  const MAX_ELS = 48;
+  const XY = ['n', -100, 566, 233], OP = ['n', 0.05, 1, 1], ROT = ['n', -180, 180, 0], ANG = (d) => ['n', -360, 360, d];
+  const WEIGHT = ['e', [300, 400, 500, 600, 700, 800], 600], ALIGN = ['e', ['middle', 'start', 'end'], 'middle'], CAP = ['e', ['round', 'butt'], 'round'];
+  const EL = {
+    value:  { id: ['id'], x: XY, y: ['n', -100, 566, 260], fs: ['n', 10, 240, 96], fw: WEIGHT, ff: ['e', ['c', 'b'], 'c'], a: ALIGN, u: ['b', false], fit: ['b', true], ls: ['n', 0, 20, 0], c: ['c', 'fg'], al: ['b', true], rot: ROT, o: OP },
+    label:  { id: ['id'], what: ['e', ['lab', 'unit', 'name', 'min', 'max'], 'lab'], x: XY, y: ['n', -100, 566, 160], fs: ['n', 8, 160, 20], fw: WEIGHT, ff: ['e', ['c', 'b'], 'b'], a: ALIGN, ls: ['n', 0, 20, 3], c: ['c', 'dim'], rot: ROT, o: OP },
+    text:   { s: ['s', 32, 'TEXT'], x: XY, y: XY, fs: ['n', 8, 240, 24], fw: WEIGHT, ff: ['e', ['c', 'b'], 'b'], a: ALIGN, ls: ['n', 0, 20, 2], c: ['c', 'fg'], rot: ROT, o: OP },
+    arc:    { id: ['id'], x: XY, y: XY, r: ['n', 6, 240, 206], w: ['n', 1, 80, 16], a0: ANG(135), sw: ANG(270), tr: ['b', true], z: ['b', true], v: ['b', true], cap: CAP, c: ['c', 'acc'], tc: ['c', 'faint'], al: ['b', true], o: OP },
+    bar:    { id: ['id'], x: XY, y: ['n', -100, 566, 380], l: ['n', 8, 466, 200], w: ['n', 1, 80, 14], rot: ROT, tr: ['b', true], z: ['b', true], cap: CAP, c: ['c', 'acc'], tc: ['c', 'faint'], al: ['b', true], o: OP },
+    needle: { id: ['id'], x: XY, y: XY, r: ['n', 8, 240, 190], a0: ANG(150), sw: ANG(240), w: ['n', 1, 24, 7], tail: ['n', 0, 120, 34], hub: ['n', 0, 60, 20], c: ['c', 'acc'], al: ['b', true], o: OP },
+    ticks:  { id: ['ido'], auto: ['b', false], nums: ['b', false], x: XY, y: XY, r: ['n', 6, 240, 212], l: ['n', 1, 120, 14], n: ['n', 1, 120, 24], maj: ['n', 0, 60, 4], ml: ['n', 1, 160, 30],
+              a0: ANG(150), sw: ANG(240), w: ['n', 0.5, 20, 3], mw: ['n', 0.5, 20, 5], nfs: ['n', 8, 80, 26], nr: ['n', 0, 240, 154], c: ['c', 'dim'], mc: ['c', 'fg'], o: OP },
+    graph:  { id: ['id'], x: XY, y: ['n', -100, 566, 300], wd: ['n', 20, 466, 326], ht: ['n', 10, 400, 88], lw: ['n', 1, 16, 4], fill: ['b', true], grid: ['b', true], c: ['c', 'acc'], al: ['b', true], o: OP },
+    lamp:   { id: ['id'], x: XY, y: ['n', -100, 566, 100], r: ['n', 3, 120, 16], ic: ['e', ['none'].concat(ICONS), 'none'], c: ['c', 'go'], off: ['c', 'faint'], o: OP },
+    icon:   { ic: ['e', ICONS, 'temp'], id: ['ido'], x: XY, y: XY, s: ['n', 8, 240, 48], c: ['c', 'dim'], al: ['b', true], rot: ROT, o: OP },
+    circle: { x: XY, y: XY, r: ['n', 1, 240, 40], w: ['n', 0, 80, 0], c: ['c', 'faint'], o: OP },
+    rect:   { x: XY, y: XY, wd: ['n', 1, 466, 120], ht: ['n', 1, 466, 60], rr: ['n', 0, 233, 12], w: ['n', 0, 80, 0], rot: ROT, c: ['c', 'faint'], o: OP },
+    line:   { x: ['n', -100, 566, 133], y: XY, x2: ['n', -100, 566, 333], y2: XY, w: ['n', 0.5, 40, 3], dash: ['b', false], cap: CAP, c: ['c', 'faint'], o: OP },
+    compass: { st: ['e', ['ring', 'ball'], 'ring'], x: XY, y: XY, r: ['n', 30, 240, 212], c: ['c', 'fg'], mc: ['c', 'acc'], o: OP }
+  };
+  const HEXCOL = /^#[0-9a-fA-F]{6}$/;
+  const colourOk = (v) => typeof v === 'string' && (COLOURS.indexOf(v) >= 0 || HEXCOL.test(v));
+  function cleanEl(o) {
+    if (!o || typeof o !== 'object' || !Object.prototype.hasOwnProperty.call(EL, o.t)) return null;
+    const spec = EL[o.t], e = { t: o.t };
+    Object.keys(spec).forEach((k) => {
+      const s = spec[k], v = o[k];
+      if (v == null) return;
+      let out;
+      if (s[0] === 'n') { const n = num(v); if (n == null) return; out = Math.round(Math.max(s[1], Math.min(s[2], n)) * 10) / 10; if (out === s[3]) return; }
+      else if (s[0] === 'b') { if (typeof v !== 'boolean' || v === s[1]) return; out = v; }
+      else if (s[0] === 'c') { if (!colourOk(v) || v === s[1]) return; out = HEXCOL.test(v) ? v.toUpperCase() : v; }
+      else if (s[0] === 'e') { const i = s[1].indexOf(v); if (i < 0 || v === s[2]) return; out = s[1][i]; }
+      else if (s[0] === 's') { out = str(v, s[1]); if (!out || out === s[2]) return; }
+      else { if (typeof v !== 'string' || !ID.test(v)) return; out = v; }
+      e[k] = out;
+    });
+    if (spec.id && spec.id[0] === 'id' && !e.id) e.id = 'spd';   // a value element always shows a value
+    return e;
+  }
 
   const str = (v, max, dflt) => { const s = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim() : ''; return (s || dflt || '').slice(0, max); };
   const num = (v) => (typeof v === 'number' && isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && isFinite(+v) ? +v : null));
@@ -51,6 +98,11 @@
     if (template === 'launch') {
       f.shift = clampInt(o.shift, 2000, 12000, 6000);
       f.lightsFrom = clampInt(o.lightsFrom, 1000, f.shift - 200, Math.round(f.shift * 0.55));
+    }
+    if (template === 'custom') {                         // the values it shows are the ones its elements use
+      f.els = (Array.isArray(o.els) ? o.els : []).slice(0, MAX_ELS).map(cleanEl).filter(Boolean);
+      if (typeof o.bg === 'string' && HEXCOL.test(o.bg) && o.bg.toUpperCase() !== '#000000') f.bg = o.bg.toUpperCase();
+      f.slots = f.els.map((e) => (e.t === 'compass' ? 'hdg' : e.id)).filter((id, i, a) => id && a.indexOf(id) === i).slice(0, 16);   // a compass shows the heading
     }
     if (o.metrics && typeof o.metrics === 'object') {      // display definitions for a profile's own values it shows
       const ms = {};
@@ -205,6 +257,7 @@
   }
 
   const api = { VERSION, TEMPLATES, PALETTES, READ_MODES, FileError, cleanFace, cleanProfile, cleanMetric, cleanLimits, cleanAlert,
-    compile, hexBytes, faceFile, profileFile, read, linkHash, fromHash, isCustom: (id) => CUSTOM.test(id) };
+    compile, hexBytes, faceFile, profileFile, read, linkHash, fromHash, isCustom: (id) => CUSTOM.test(id),
+    EL, ICONS, COLOURS, MAX_ELS, cleanEl };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OBDFile = api;
 })(typeof window !== 'undefined' ? window : globalThis);
