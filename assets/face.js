@@ -1,6 +1,8 @@
 /* OBDbuddy face renderer.
    The same drawing code as the pod's face renderer in the concept prototype, rewritten to return one SVG.
-   OBDFace.render(face, sig, hist, tick) -> SVG markup (viewBox 0 0 466 466, round crop done in CSS). */
+   OBDFace.render(face, sig, hist, tick) -> SVG markup (viewBox 0 0 466 466, round crop done in CSS).
+   A face may carry, for drawing only: face.metrics {id: definition} for values a car profile adds (custom PIDs), and
+   face.limits {id: {w, a, wl, al, cold}} for the owner's own warning and alarm levels; both override the catalogue. */
 (function (root) {
   'use strict';
 
@@ -36,6 +38,19 @@
     night: { fg: '#FF9A80', dim: '#9A4A3A', faint: '#2A1411', acc: '#FF5A3C', warn: '#FFB04A', alarm: '#FF2D2D', cold: '#FF9A80', go: '#FF9A80' }
   };
 
+  // The layouts, and what each of their value slots shows (the pod draws pitch and roll on Tilt itself).
+  const TPL = {
+    hero:   { name: 'Hero',   about: 'One big number', slots: ['Big number', 'Below it'], need: 1 },
+    duo:    { name: 'Duo',    about: 'Two dials', slots: ['Left', 'Right'], need: 2 },
+    trio:   { name: 'Trio',   about: 'A dial and two values', slots: ['Dial', 'Bottom left', 'Bottom right'], need: 3 },
+    quad:   { name: 'Quad',   about: 'Four values', slots: ['Top left', 'Top right', 'Bottom left', 'Bottom right'], need: 4 },
+    needle: { name: 'Needle', about: 'A needle gauge', slots: ['Needle', 'Below it'], need: 1 },
+    graph:  { name: 'Graph',  about: 'The last minute', slots: ['Graphed', 'Below it'], need: 1 },
+    tilt:   { name: 'Tilt',   about: 'Pitch and roll', slots: ['Below the dials'], need: 0 },
+    buddy:  { name: 'Mate',   about: 'A character', slots: ['Left eye', 'Right eye'], need: 2 },
+    launch: { name: 'Launch', about: 'Shift lights and a timer', slots: [], need: 0 }
+  };
+
   const FC = "'Barlow Condensed', 'Arial Narrow', sans-serif";
   const FB = "Barlow, 'Helvetica Neue', Arial, sans-serif";
   const f1 = (n) => String(Math.round(n * 10) / 10);
@@ -52,6 +67,13 @@
     P(L, d, o) { o = o || {}; L.push({ d: d, f: o.f || 'none', s: o.s || 'none', w: o.w || 0, cap: o.cap || 'round', dash: o.dash || '', o: o.o == null ? 1 : o.o, tf: o.tf || '' }); },
     T(L, x, y, s, o) { o = o || {}; L.push({ x: x, y: y, s: s == null ? '' : String(s), fs: o.fs || 24, fw: o.fw || 600, ff: o.ff || FC, c: o.c || '#F2F0EB', a: o.a || 'middle', ls: o.ls || 0, o: o.o == null ? 1 : o.o }); },
 
+    def(face, id) {
+      if (!id) return null;
+      const base = (face && face.metrics && face.metrics[id]) || CAT[id];
+      if (!base) return null;
+      const lim = face && face.limits && face.limits[id];
+      return lim ? Object.assign({}, base, lim) : base;
+    },
     stateOf(m, v) {
       if (!m || m.kind || v == null || isNaN(v)) return 'ok';
       const x = m.abs ? Math.abs(v) : v;
@@ -75,7 +97,7 @@
     },
     fitFs(s, fs) { const n = String(s).length; return n <= 3 ? fs : n === 4 ? Math.round(fs * 0.84) : Math.round(fs * 0.7); },
     mv(ctx, id) {
-      const m = (id && CAT[id]) || { lab: id ? String(id).toUpperCase() : 'EMPTY', unit: '', min: 0, max: 1, dp: 0, kind: 'none' };
+      const m = this.def(ctx.face, id) || { lab: id ? String(id).toUpperCase().slice(0, 8) : 'EMPTY', unit: '', min: 0, max: 1, dp: 0, kind: 'none' };
       const v = id ? ctx.sig[id] : null;
       return { id: id, m: m, v: v, st: this.stateOf(m, v), f: this.frac(m, v), txt: this.fmt(id, m, v, ctx.sig) };
     },
@@ -261,7 +283,7 @@
     },
     t_buddy(ctx, sl) {
       const pal = ctx.pal, s = ctx.sig, tick = ctx.tick || 0, a = this.mv(ctx, sl(0)), b = this.mv(ctx, sl(1));
-      const sts = [a.st, b.st].concat(['ect', 'atf', 'egt', 'volt', 'roll', 'pitch'].map((id) => this.stateOf(CAT[id], s[id])));
+      const sts = [a.st, b.st].concat(['ect', 'atf', 'egt', 'volt', 'roll', 'pitch'].map((id) => this.stateOf(this.def(ctx.face, id), s[id])));
       let mood = 'happy';
       if (sts.indexOf('alarm') >= 0) mood = 'alarm';
       else if (sts.indexOf('warn') >= 0) mood = 'hot';
@@ -374,7 +396,7 @@
       if (face.template === 'launch') return '';
       const ids = (face.slots || []).slice();
       if (face.template === 'tilt') ids.push('pitch', 'roll');
-      const sts = ids.map((id) => this.stateOf(CAT[id], sig[id]));
+      const sts = ids.map((id) => this.stateOf(this.def(face, id), sig[id]));
       return sts.indexOf('alarm') >= 0 ? 'alarm' : sts.indexOf('warn') >= 0 ? 'warn' : '';
     },
 
@@ -405,7 +427,7 @@
 
     /* A short spoken-style summary of a face, for its accessible name. */
     describe(face, sig) {
-      const ctx = { sig: sig || {} };
+      const ctx = { sig: sig || {}, face: face };
       if (face.template === 'launch') {
         const s = ctx.sig, f2 = (v) => (v == null ? 'not yet' : v.toFixed(2) + ' s');
         const run = s.lrs === 1 ? 'running, ' + f2(s.lt) : s.lrs === 2 ? 'finished' : 'waiting at a stop';
@@ -416,5 +438,10 @@
     }
   };
 
-  root.OBDFace = { render: F.render.bind(F), level: F.level.bind(F), describe: F.describe.bind(F), cat: CAT, palettes: Object.keys(PAL), stateOf: F.stateOf.bind(F) };
+  root.OBDFace = {
+    render: F.render.bind(F), level: F.level.bind(F), describe: F.describe.bind(F), stateOf: F.stateOf.bind(F),
+    metric: F.def.bind(F),                    // metric(face, id): the value's definition, with the face's own metrics and limits
+    format: (m, v) => F.fmt('', m, v, null),  // a value as the pod writes it
+    cat: CAT, palettes: Object.keys(PAL), colours: PAL, templates: TPL
+  };
 })(window);

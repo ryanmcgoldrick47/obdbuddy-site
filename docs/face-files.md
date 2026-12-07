@@ -1,0 +1,193 @@
+# Face files, car profiles and share links
+
+Face Studio (`studio.html`) saves two kinds of file. Both are UTF-8 JSON, and both are read and checked by `assets/obdfile.js`, which runs in the browser and in Node.
+
+| File | What it holds | Shared with others? |
+| --- | --- | --- |
+| `.obdface` | One face: its layout, colours and the values it shows | Yes: files, links and the gallery |
+| `.obdprofile` | One car: the values it adds with its own PIDs, the alert levels, and which sounds play | Only if you send the file yourself |
+
+A face is only layout. Alert levels, sounds and PIDs belong to the car profile, so a face made for one car works on any other, and publishing a face never publishes anything about your car.
+
+Readers drop fields they don't know, cut text to its maximum length and clamp numbers to their range. They refuse a file only when it can't be used: an unknown layout, a PID that can't be read, or a file from a newer version.
+
+## Faces
+
+```json
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Tow",
+    "template": "trio",
+    "palette": "ink",
+    "slots": ["atf", "ect", "boost"],
+    "about": "Gearbox and coolant while towing",
+    "author": "Sam"
+  }
+}
+```
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `name` | text | Up to 24 characters. Empty means "My face" |
+| `template` | text | One of the layouts below |
+| `palette` | text | `ink`, `sand`, `ice` or `night`. Anything else reads as `ink` |
+| `slots` | list | Up to 4 value ids, in the layout's order. `null` leaves an optional slot empty |
+| `about` | text | Optional, up to 80 characters |
+| `author` | text | Optional, up to 32 characters. Set when a face is published |
+| `shift` | number | Launch only: the shift-light rpm, 2000 to 12000. Default 6000 |
+| `lightsFrom` | number | Launch only: where the lights start, 1000 to `shift − 200`. Default 55% of `shift` |
+| `metrics` | object | Only for the car's own values the face shows. See [The car's own values](#the-cars-own-values) |
+
+### Layouts
+
+| `template` | Name | Slots (the first *n* are needed) |
+| --- | --- | --- |
+| `hero` | Hero, one big number | Big number, below it (1) |
+| `duo` | Duo, two dials | Left, right (2) |
+| `trio` | Trio, a dial and two values | Dial, bottom left, bottom right (3) |
+| `quad` | Quad, four values | Top left, top right, bottom left, bottom right (4) |
+| `needle` | Needle, a needle gauge | Needle, below it (1) |
+| `graph` | Graph, the last minute | Graphed, below it (1) |
+| `tilt` | Tilt, pitch and roll | Below the dials (0) |
+| `buddy` | Mate, a character | Left eye, right eye (2) |
+| `launch` | Launch, shift lights and a timer | None: it uses `shift` and `lightsFrom` |
+
+### Values
+
+Any car with a CAN OBD port gives these. The levels are the standard ones; a car profile can change them.
+
+| id | Name | Unit | Range | Warn | Alarm |
+| --- | --- | --- | --- | --- | --- |
+| `spd` | Vehicle speed | km/h | 0 to 160 | | |
+| `rpm` | Engine speed | rpm | 0 to 4500 | above 4000 | above 4300 |
+| `load` | Engine load | % | 0 to 100 | | |
+| `glat` | Cornering g | g | −1 to 1 | | |
+| `trip` | Trip | km | 0 to 999 | | |
+| `ect` | Coolant | °C | 40 to 120 | above 105 | above 110 |
+| `atf` | Gearbox oil | °C | 40 to 130 | above 110 | above 120 |
+| `iat` | Intake air | °C | 0 to 80 | above 60 | |
+| `egt` | Exhaust temp | °C | 100 to 850 | above 700 | above 760 |
+| `boost` | Boost | kPa | 0 to 160 | | |
+| `soot` | DPF soot | % | 0 to 100 | above 80 | |
+| `regen` | DPF regen | on or off | | | |
+| `lph` | Fuel flow | L/h | 0 to 40 | | |
+| `econ` | Fuel economy | L/100 km | 0 to 30 | | |
+| `fuel` | Fuel level | % | 0 to 100 | below 15 | below 8 |
+| `volt` | Battery | V | 11 to 15 | below 12.6 | below 12 |
+| `pitch` | Pitch | ° | −40 to 40 | past 30 either way | past 38 |
+| `roll` | Roll | ° | −40 to 40 | past 25 either way | past 32 |
+
+Coolant and gearbox oil also show as cold below 60 °C and 40 °C. Pitch and roll come from the pod's own motion sensor, not the car. Launch keeps its own run time, 0 to 100 km/h, quarter-mile and trap speed values.
+
+## Car profiles
+
+```json
+{
+  "format": "obdprofile",
+  "version": 1,
+  "profile": {
+    "name": "My car",
+    "car": "2016 diesel wagon, 2.8",
+    "notes": "",
+    "pids": [
+      { "id": "x_oil", "name": "Oil temp", "lab": "OIL", "unit": "°C", "min": 0, "max": 160, "dp": 0,
+        "w": 120, "a": 135, "header": "7E0", "mode": "22", "pid": "1310", "formula": "A-40", "every": 2 }
+    ],
+    "limits": { "atf": { "w": 105, "a": 115 } },
+    "alerts": {
+      "atf": { "on": true, "warn": "chime", "alarm": "airhorn", "takeover": true },
+      "volt": { "on": true, "warn": "chime", "alarm": "my_horn", "takeover": false }
+    }
+  }
+}
+```
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `name` | text | Up to 32 characters |
+| `car` | text | Optional, up to 60 characters |
+| `notes` | text | Optional, up to 400 characters |
+| `pids` | list | Up to 32 of the car's own values |
+| `limits` | object | New levels for catalogue values, by id: any of `w`, `a`, `wl`, `al`, `cold` |
+| `alerts` | object | Up to 32 values the pod watches whichever face is on, by id |
+| `faces` | list | Optional, up to 16 faces, for a profile that brings its faces along |
+
+### Levels
+
+| Key | Meaning |
+| --- | --- |
+| `w`, `a` | Warn and alarm above this |
+| `wl`, `al` | Warn and alarm below this |
+| `cold` | Shows as cold below this |
+
+The same levels colour the faces and set off the alerts.
+
+### Alerts
+
+| Field | Meaning |
+| --- | --- |
+| `on` | Whether the pod watches it. Default `true` |
+| `warn`, `alarm` | The sound for each level: `chime`, `beeps`, `airhorn`, `boing`, `wahwah`, `rimshot`, `none`, or one of your own, `my_…` |
+| `takeover` | In an alarm, the face hands over to this value until it settles. Default `true` |
+
+Your own sounds are not in the file. Face Studio sends them to the pod with the profile (see [the pod protocol](pod-protocol.md)). On a pod that doesn't have the sound, the alert plays the chime.
+
+## The car's own values
+
+Each entry in `pids` is a value the pod reads with a PID the car's makers chose. Its id starts with `x_`; when a file leaves it out, it's made from the label (`OIL` gives `x_oil`, then `x_oil2`).
+
+| Field | Rules |
+| --- | --- |
+| `name` | Up to 32 characters, shown in Face Studio and in alerts |
+| `lab` | Up to 8 characters, shown on faces, in capitals |
+| `unit` | Up to 8 characters |
+| `min`, `max` | The range the faces draw. `max` must be above `min` |
+| `dp` | Decimals shown, 0 to 2 |
+| `w`, `a`, `wl`, `al`, `cold` | Its levels, as above |
+| `header` | The request's CAN id: 3 hex digits (`7E0`), or 8 for 29-bit ids |
+| `mode` | `01`, `02`, `09`, `21` or `22`. See below |
+| `pid` | 2 or 4 hex digits |
+| `formula` | How the reply's bytes become the value. See below |
+| `every` | Seconds between reads, 1 to 60 |
+
+**Only reading requests.** Mode 01 is current data, 02 freeze frame, 09 vehicle information, and 21 and 22 read a value by its identifier. Anything that writes, resets, clears codes or opens a diagnostic session (04, 10, 11, 14, 27, 2E, 31 and the rest) is refused by Face Studio when the file is read, and refused again by the pod.
+
+### Formulas
+
+`A` to `H` are the reply's data bytes, after the mode and PID echo. A formula can use:
+
+- numbers, in decimal (`0.25`) or hex (`0x40`)
+- `+ - * / %`, brackets, and a minus sign in front of a value
+- `& | ^ << >>` for bits, with the same precedence as in C and JavaScript
+- `min(x, y)`, `max(x, y)`, `abs(x)`
+- `s8(A)`, a byte as signed (−128 to 127), and `s16(A, B)`, two bytes as signed
+- `bit(A, n)`, bit *n* of a byte (0 or 1)
+
+| Formula | Reads |
+| --- | --- |
+| `A-40` | One byte, offset by 40: temperatures |
+| `(A*256+B)/4` | Two bytes, a quarter each: engine speed |
+| `s16(A,B)/10` | A signed two-byte value in tenths |
+| `bit(A,3)` | One flag |
+
+Formulas are at most 120 characters. There are no names other than these, so a formula can't do anything but arithmetic. A reply too short for the bytes the formula uses gives no value.
+
+## Share links
+
+A link carries the face itself, after the `#`:
+
+```
+https://obdbuddy.app/studio.html#face=1.<the face as JSON, in base64url>
+```
+
+The part after `#` stays in the browser, so opening a link sends nothing to a server. Face Studio reads the face, checks it like a file, then takes it out of the address. A link carries what a face file carries and nothing more: no levels, sounds or PIDs, only the definitions of the car's own values the face shows. The `1` is the version; a link from a newer version is refused with a message.
+
+## The faces that come with the site
+
+`faces/*.obdface` are the gallery's own faces, and `faces/index.json` lists them for the gallery tab:
+
+```json
+{ "version": 1, "faces": [{ "file": "tow.obdface", "face": { "name": "Tow", "template": "trio", "palette": "ink", "slots": ["atf", "ect", "boost"] } }] }
+```

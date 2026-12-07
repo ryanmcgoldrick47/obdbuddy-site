@@ -1,0 +1,17 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Engine",
+    "template": "quad",
+    "palette": "night",
+    "slots": [
+      "boost",
+      "egt",
+      "volt",
+      "lph"
+    ],
+    "about": "Four values, night colours",
+    "author": "OBDbuddy"
+  }
+}

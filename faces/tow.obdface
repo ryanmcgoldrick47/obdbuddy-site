@@ -1,0 +1,16 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Tow",
+    "template": "trio",
+    "palette": "ink",
+    "slots": [
+      "atf",
+      "ect",
+      "boost"
+    ],
+    "about": "Gearbox oil, coolant, boost",
+    "author": "OBDbuddy"
+  }
+}

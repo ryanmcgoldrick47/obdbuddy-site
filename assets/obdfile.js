@@ -1,0 +1,210 @@
+/* OBDbuddy files: faces (.obdface), car profiles (.obdprofile), share links, and PID formulas.
+   Works in the browser (window.OBDFile) and in Node (module.exports), so the formats can be tested without a page.
+   The formats are written up in docs/face-files.md. */
+(function (root) {
+  'use strict';
+
+  const TEMPLATES = ['hero', 'duo', 'trio', 'quad', 'needle', 'graph', 'tilt', 'buddy', 'launch'];
+  const PALETTES = ['ink', 'sand', 'ice', 'night'];
+  const VERSION = 1;
+  const ID = /^[a-z][a-z0-9_]{0,15}$/;           // value ids: the catalogue's (spd, ect...) or a profile's own (x_...)
+  const CUSTOM = /^x_[a-z0-9_]{1,14}$/;          // a profile's own values always start with x_
+  const SOUND = /^(chime|beeps|airhorn|boing|wahwah|rimshot|none|my_[a-z0-9_]{1,24})$/;
+
+  const str = (v, max, dflt) => { const s = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim() : ''; return (s || dflt || '').slice(0, max); };
+  const num = (v) => (typeof v === 'number' && isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && isFinite(+v) ? +v : null));
+  const clampInt = (v, lo, hi, dflt) => { const n = num(v); return n == null ? dflt : Math.round(Math.max(lo, Math.min(hi, n))); };
+
+  class FileError extends Error {}
+  const fail = (msg) => { throw new FileError(msg); };
+
+  // ---------- A value's definition (custom PIDs, and limits) ----------
+  const LIMIT_KEYS = ['w', 'a', 'wl', 'al', 'cold'];
+  function cleanLimits(o) {
+    const out = {};
+    if (!o || typeof o !== 'object') return out;
+    LIMIT_KEYS.forEach((k) => { const n = num(o[k]); if (n != null) out[k] = n; });
+    return out;
+  }
+  function cleanMetric(o) {
+    if (!o || typeof o !== 'object') return null;
+    const min = num(o.min), max = num(o.max);
+    if (min == null || max == null || !(max > min)) return null;
+    const m = { lab: str(o.lab, 8, 'VALUE').toUpperCase(), name: str(o.name, 32, str(o.lab, 8, 'Value')), unit: str(o.unit, 8), min: min, max: max, dp: clampInt(o.dp, 0, 2, 0) };
+    Object.assign(m, cleanLimits(o));
+    if (o.abs === true) m.abs = true;
+    return m;
+  }
+
+  // ---------- Faces ----------
+  function cleanFace(o) {
+    if (!o || typeof o !== 'object') fail('This isn’t a face.');
+    const template = TEMPLATES.indexOf(o.template) >= 0 ? o.template : fail('This face uses a layout this version doesn’t know: ' + String(o.template).slice(0, 20) + '.');
+    const f = {
+      name: str(o.name, 24, 'My face'),
+      template: template,
+      palette: PALETTES.indexOf(o.palette) >= 0 ? o.palette : 'ink',
+      slots: (Array.isArray(o.slots) ? o.slots : []).slice(0, 4).map((s) => (typeof s === 'string' && ID.test(s) ? s : null))
+    };
+    const about = str(o.about, 80); if (about) f.about = about;
+    const author = str(o.author, 32); if (author) f.author = author;
+    if (template === 'launch') {
+      f.shift = clampInt(o.shift, 2000, 12000, 6000);
+      f.lightsFrom = clampInt(o.lightsFrom, 1000, f.shift - 200, Math.round(f.shift * 0.55));
+    }
+    if (o.metrics && typeof o.metrics === 'object') {      // display definitions for a profile's own values it shows
+      const ms = {};
+      Object.keys(o.metrics).forEach((id) => { if (CUSTOM.test(id) && f.slots.indexOf(id) >= 0) { const m = cleanMetric(o.metrics[id]); if (m) ms[id] = m; } });
+      if (Object.keys(ms).length) f.metrics = ms;
+    }
+    return f;
+  }
+
+  // ---------- PID formulas: A..H are the reply's data bytes. No eval: a small parser that only knows arithmetic. ----------
+  const FUNCS = {
+    min: [2, Math.min], max: [2, Math.max], abs: [1, Math.abs],
+    s8: [1, (x) => ((x & 255) ^ 128) - 128],                 // a byte as signed (-128..127)
+    s16: [2, (h, l) => ((((h & 255) << 8) | (l & 255)) ^ 32768) - 32768],   // two bytes as signed (-32768..32767)
+    bit: [2, (x, n) => (x >> n) & 1]
+  };
+  const BIN = { '|': [1, (a, b) => a | b], '^': [2, (a, b) => a ^ b], '&': [3, (a, b) => a & b], '<<': [4, (a, b) => a << b], '>>': [4, (a, b) => a >> b],
+    '+': [5, (a, b) => a + b], '-': [5, (a, b) => a - b], '*': [6, (a, b) => a * b], '/': [6, (a, b) => a / b], '%': [6, (a, b) => a % b] };
+  function compile(src) {
+    src = String(src == null ? '' : src);
+    if (!src.trim()) fail('Write a formula, for example A-40.');
+    if (src.length > 120) fail('Keep the formula under 120 characters.');
+    const toks = [], re = /\s*(0x[0-9a-fA-F]+|\d+(?:\.\d+)?|[A-Za-z_][A-Za-z0-9_]*|<<|>>|[-+*/%&|^(),])/y;
+    let i = 0;
+    while (i < src.length) {
+      if (/^\s+$/.test(src.slice(i))) break;
+      re.lastIndex = i;
+      const m = re.exec(src);
+      if (!m) fail('The formula can’t use “' + src.slice(i).trim().charAt(0) + '”. Use A to H for the bytes, numbers, + − × ÷ and brackets.');
+      toks.push(m[1]); i = re.lastIndex;
+    }
+    let p = 0;
+    const peek = () => toks[p], take = () => toks[p++];
+    function atom() {
+      const t = take();
+      if (t == null) fail('The formula ends too soon.');
+      if (t === '(') { const e = expr(0); if (take() !== ')') fail('A bracket isn’t closed.'); return e; }
+      if (t === '-') { const e = atom(); return (b) => -e(b); }
+      if (t === '+') return atom();
+      if (/^0x/i.test(t)) { const v = parseInt(t, 16); return () => v; }
+      if (/^\d/.test(t)) { const v = parseFloat(t); return () => v; }
+      if (/^[A-H]$/.test(t)) { const k = t.charCodeAt(0) - 65; return (b) => (b[k] == null ? NaN : b[k]); }
+      const fn = FUNCS[t.toLowerCase()];
+      if (fn) {
+        if (take() !== '(') fail(t + ' needs brackets, like ' + t + '(A).');
+        const args = [];
+        if (peek() !== ')') { args.push(expr(0)); while (peek() === ',') { take(); args.push(expr(0)); } }
+        if (take() !== ')') fail('A bracket isn’t closed.');
+        if (args.length !== fn[0]) fail(t + ' takes ' + fn[0] + (fn[0] === 1 ? ' value.' : ' values.'));
+        return (b) => fn[1].apply(null, args.map((a) => a(b)));
+      }
+      fail('“' + t + '” isn’t a byte or a function. The bytes are A to H.');
+    }
+    function expr(minPrec) {
+      let left = atom();
+      for (;;) {
+        const op = BIN[peek()];
+        if (!op || op[0] < minPrec) return left;
+        take();
+        const right = expr(op[0] + 1), l = left, f = op[1];
+        left = (b) => f(l(b), right(b));
+      }
+    }
+    const e = expr(0);
+    if (p < toks.length) fail('The formula has something extra at “' + toks[p] + '”.');
+    return (bytes) => { const v = e(bytes || []); return typeof v === 'number' && isFinite(v) ? v : NaN; };
+  }
+  function hexBytes(s) {
+    const parts = String(s || '').trim().split(/[\s,:]+/).filter(Boolean);
+    if (parts.length > 8) fail('Give at most 8 bytes.');
+    return parts.map((h) => (/^(0x)?[0-9a-fA-F]{1,2}$/.test(h) ? parseInt(h.replace(/^0x/i, ''), 16) : fail('“' + h + '” isn’t a byte in hex, like 4E.')));
+  }
+
+  // ---------- Car profiles ----------
+  const HEX = (n) => new RegExp('^[0-9A-F]{' + n + '}$');
+  // Requests that only read: current data, freeze frame, vehicle info, and the two read-by-identifier services.
+  // Anything that writes, resets, clears codes or opens a session (04, 10, 11, 14, 27, 2E, 31...) is refused here and
+  // again on the pod.
+  const READ_MODES = ['01', '02', '09', '21', '22'];
+  function cleanPid(o, taken) {
+    if (!o || typeof o !== 'object') fail('A value in this profile is empty.');
+    const m = cleanMetric(o) || fail('“' + str(o.name, 32, 'A value') + '” needs a lowest and a highest value, the highest above the lowest.');
+    let id = typeof o.id === 'string' && CUSTOM.test(o.id) ? o.id : 'x_' + (m.lab.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'value').slice(0, 12);
+    if (taken[id]) { let k = 2; while (taken[id + k]) k++; id = (id + k).slice(0, 16); }
+    taken[id] = 1;
+    const header = str(o.header, 8, '7E0').toUpperCase(), mode = str(o.mode, 2, '22').toUpperCase(), pid = str(o.pid, 4).toUpperCase();
+    if (!(HEX(3).test(header) || HEX(8).test(header))) fail(m.name + ': the header is 3 hex digits (like 7E0) or 8 for 29-bit IDs.');
+    if (!HEX(2).test(mode)) fail(m.name + ': the mode is 2 hex digits, like 01, 21 or 22.');
+    if (READ_MODES.indexOf(mode) < 0) fail(m.name + ': mode ' + mode + ' isn’t a reading mode. OBDbuddy only reads from the car, with modes ' + READ_MODES.join(', ') + '.');
+    if (!(HEX(2).test(pid) || HEX(4).test(pid))) fail(m.name + ': the PID is 2 or 4 hex digits, like 0C or 1310.');
+    const formula = str(o.formula, 120, 'A');
+    compile(formula);
+    return Object.assign({ id: id }, m, { header: header, mode: mode, pid: pid, formula: formula, every: clampInt(o.every, 1, 60, 1) });
+  }
+  function cleanAlert(o) {
+    o = o && typeof o === 'object' ? o : {};
+    return { on: o.on !== false, warn: SOUND.test(o.warn) ? o.warn : 'chime', alarm: SOUND.test(o.alarm) ? o.alarm : 'beeps', takeover: o.takeover !== false };
+  }
+  function cleanProfile(o) {
+    if (!o || typeof o !== 'object') fail('This isn’t a car profile.');
+    const taken = {};
+    const pids = (Array.isArray(o.pids) ? o.pids : []).slice(0, 32).map((x) => cleanPid(x, taken));
+    const p = { name: str(o.name, 32, 'My car'), car: str(o.car, 60), notes: str(o.notes, 400), pids: pids, limits: {}, alerts: {} };
+    const known = (id) => typeof id === 'string' && ID.test(id) && (!CUSTOM.test(id) || taken[id]);
+    if (o.limits && typeof o.limits === 'object') Object.keys(o.limits).forEach((id) => { if (known(id)) { const l = cleanLimits(o.limits[id]); if (Object.keys(l).length) p.limits[id] = l; } });
+    if (o.alerts && typeof o.alerts === 'object') Object.keys(o.alerts).slice(0, 32).forEach((id) => { if (known(id)) p.alerts[id] = cleanAlert(o.alerts[id]); });
+    if (Array.isArray(o.faces)) p.faces = o.faces.slice(0, 16).map(cleanFace);
+    return p;
+  }
+
+  // ---------- Files ----------
+  function faceFile(face) {
+    return JSON.stringify({ format: 'obdface', version: VERSION, face: cleanFace(face) }, null, 2) + '\n';
+  }
+  function profileFile(profile) {
+    return JSON.stringify({ format: 'obdprofile', version: VERSION, profile: cleanProfile(profile) }, null, 2) + '\n';
+  }
+  // Read a file's text: { kind: 'face', face } or { kind: 'profile', profile }. Throws FileError with a sentence to show.
+  function read(text) {
+    let o;
+    try { o = JSON.parse(String(text).trim()); } catch (e) { fail('This file isn’t a face or a car profile: it can’t be read as one.'); }
+    if (!o || typeof o !== 'object') fail('This file isn’t a face or a car profile.');
+    if (o.version != null && o.version > VERSION) fail('This file was made by a newer Face Studio. Update to open it.');
+    if (o.format === 'obdface') return { kind: 'face', face: cleanFace(o.face) };
+    if (o.format === 'obdprofile') return { kind: 'profile', profile: cleanProfile(o.profile) };
+    fail('This file isn’t a face or a car profile.');
+  }
+
+  // ---------- Share links: the face itself rides in the address, after # (so it never reaches a server) ----------
+  const b64 = {
+    enc(s) {
+      const bytes = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s) : Buffer.from(s, 'utf8');
+      let bin = ''; bytes.forEach((c) => { bin += String.fromCharCode(c); });
+      const t = typeof btoa !== 'undefined' ? btoa(bin) : Buffer.from(bin, 'binary').toString('base64');
+      return t.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    },
+    dec(t) {
+      t = t.replace(/-/g, '+').replace(/_/g, '/');
+      const bin = typeof atob !== 'undefined' ? atob(t) : Buffer.from(t, 'base64').toString('binary');
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      return typeof TextDecoder !== 'undefined' ? new TextDecoder().decode(bytes) : Buffer.from(bytes).toString('utf8');
+    }
+  };
+  function linkHash(face) { return '#face=' + VERSION + '.' + b64.enc(JSON.stringify(cleanFace(face))); }
+  function fromHash(hash) {
+    const m = /^#?face=(\d+)\.([A-Za-z0-9_-]+)$/.exec(String(hash || ''));
+    if (!m) return null;
+    if (+m[1] > VERSION) fail('This link was made by a newer Face Studio.');
+    let o;
+    try { o = JSON.parse(b64.dec(m[2])); } catch (e) { fail('This link is cut short or changed: the face in it can’t be read.'); }
+    return cleanFace(o);
+  }
+
+  const api = { VERSION, TEMPLATES, PALETTES, READ_MODES, FileError, cleanFace, cleanProfile, cleanMetric, cleanLimits, cleanAlert,
+    compile, hexBytes, faceFile, profileFile, read, linkHash, fromHash, isCustom: (id) => CUSTOM.test(id) };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OBDFile = api;
+})(typeof window !== 'undefined' ? window : globalThis);

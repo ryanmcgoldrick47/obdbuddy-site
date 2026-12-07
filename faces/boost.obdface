@@ -1,0 +1,15 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Boost",
+    "template": "needle",
+    "palette": "ink",
+    "slots": [
+      "boost",
+      "egt"
+    ],
+    "about": "A needle for boost",
+    "author": "OBDbuddy"
+  }
+}

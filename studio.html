@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face Studio: OBDbuddy</title>
+<meta name="description" content="Make faces for the OBDbuddy pod, set alert levels and sounds for your car, add your car's PIDs, and send it all to the pod.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#EAE7E1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
+<style>
+:root {
+  --paper: #EAE7E1;
+  --paper-deep: #DFDBD3;
+  --field: #F5F3EF;
+  --ink: #19191B;
+  --text: #2B2A27;
+  --muted: #625E57;
+  --rule: #CBC5BA;
+  --signal: #FF6A1A;
+  --signal-text: #B4470F;
+  --bad: #B3261E;
+  --condensed: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --sans: Barlow, 'Helvetica Neue', Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--text); font: 400 1.05rem/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; color: var(--ink); font-family: var(--condensed); font-weight: 600; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+a { color: var(--ink); }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 6px; z-index: 20; }
+.skip:focus { left: 12px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Header */
+.top { max-width: 1320px; margin: 0 auto; padding: 0 32px; height: 72px; display: flex; align-items: center; gap: 18px; }
+.mark { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--condensed); font-weight: 600; font-size: 1.6rem; color: var(--ink); }
+.mark svg { width: 28px; height: 28px; display: block; }
+.top h1 { font-size: 1.6rem; font-weight: 500; color: var(--muted); padding-left: 18px; border-left: 1px solid var(--rule); line-height: 1; }
+.proto { margin-left: auto; font-size: 0.9rem; color: var(--muted); max-width: 26rem; text-align: right; line-height: 1.35; }
+
+/* Two columns: the live pod (sticky) and the desk */
+.studio { max-width: 1320px; margin: 0 auto; padding: 0 32px 64px; display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); column-gap: 56px; align-items: start; }
+.side { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 8px 4px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; scrollbar-width: thin; }
+.live { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+
+/* The pod, as on the home page: render, live face, then the glass */
+.pod { position: relative; width: min(100%, 320px); aspect-ratio: 240 / 292; }
+.pod > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pod > .glass { pointer-events: none; }
+.face { position: absolute; border-radius: 50%; overflow: hidden; background: #000; aspect-ratio: 1; }
+.face svg { display: block; width: 100%; height: 100%; }
+.pod > .face { left: 15.3431%; top: 10.0329%; width: 63.7872%; transform: matrix(0.99409, 0.01698, 0.00056, 1.00576, 0, 0); }
+.now { text-align: center; max-width: 24rem; min-height: 3.4em; }
+.now-face { font-family: var(--condensed); font-weight: 600; font-size: 1.5rem; line-height: 1.1; color: var(--ink); }
+.now-note { margin-top: 2px; font-size: 0.92rem; line-height: 1.4; color: var(--muted); }
+.now-note.warn { color: #8A5300; }
+.now-note.alarm { color: var(--bad); font-weight: 600; }
+.quiet { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--ink); color: var(--paper); font-weight: 600; cursor: pointer; }
+.drivebox { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+
+/* The drive's stops */
+.trip { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: relative; }
+.trip::before { content: ""; position: absolute; left: 8.33%; right: 8.33%; top: 11px; height: 2px; background: var(--rule); }
+.trip button { width: 100%; background: none; border: 0; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; font-size: 0.8rem; line-height: 1.2; color: var(--muted); }
+.trip .dot { width: 12px; height: 12px; margin-top: 1px; border-radius: 50%; background: var(--paper); border: 2px solid var(--muted); position: relative; }
+.trip button[aria-current="step"] { color: var(--ink); font-weight: 600; }
+.trip button[aria-current="step"] .dot { background: var(--signal); border-color: var(--signal); box-shadow: 0 0 0 4px rgba(255, 106, 26, 0.22); }
+.trip button:disabled { cursor: default; opacity: 0.45; }
+.tripnote { font-size: 0.85rem; color: var(--muted); text-align: center; }
+.switch { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; cursor: pointer; align-self: center; }
+.switch input { width: 20px; height: 20px; accent-color: var(--ink); }
+.livebadge { align-self: center; font-size: 0.85rem; font-weight: 600; color: var(--signal-text); }
+
+/* Try values: one slider per value */
+.try { width: 100%; border-top: 1px solid var(--rule); padding-top: 10px; }
+.try summary { cursor: pointer; font-weight: 600; color: var(--ink); padding: 6px 0; }
+.try p { font-size: 0.88rem; color: var(--muted); margin: 2px 0 10px; }
+.pin { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 6px 0; }
+.pin label { font-size: 0.9rem; }
+.pin output { font-variant-numeric: tabular-nums; font-family: var(--condensed); font-weight: 600; font-size: 1.05rem; color: var(--ink); text-align: right; }
+.pin input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--ink); }
+.pin.pinned output { color: var(--signal-text); }
+.pin .follow { grid-column: 1 / -1; justify-self: start; background: none; border: 0; padding: 0; font-size: 0.82rem; color: var(--signal-text); text-decoration: underline; cursor: pointer; }
+
+/* The desk: tabs and panels */
+.desk { min-width: 0; padding-top: 8px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin-bottom: 28px; overflow-x: auto; scrollbar-width: none; }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 16px 10px; font-family: var(--condensed); font-weight: 600; font-size: 1.3rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--signal); }
+.tabs button:hover { color: var(--ink); }
+.panel { display: flex; flex-direction: column; gap: 26px; max-width: 760px; }
+.panel h2 { font-size: 1.9rem; line-height: 1; }
+.panel h3 { font-size: 1.35rem; line-height: 1.1; }
+.lede { font-size: 1.08rem; color: var(--text); max-width: 40rem; }
+.hint { font-size: 0.92rem; color: var(--muted); max-width: 40rem; }
+.empty { font-size: 0.95rem; color: var(--muted); }
+.notice { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; width: min(680px, calc(100vw - 32px)); display: flex; align-items: center; gap: 14px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--paper); font-size: 0.98rem; box-shadow: 0 10px 30px rgba(25, 25, 27, 0.28); }
+.notice.bad { background: var(--bad); }
+.notice button { margin-left: auto; flex: none; background: none; border: 1.5px solid currentColor; border-radius: 999px; min-height: 36px; padding: 0 14px; font-weight: 600; cursor: pointer; }
+
+/* Fields */
+.row { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field.grow { flex: 1 1 220px; }
+.field > span { font-size: 0.9rem; color: var(--muted); }
+input[type=text], input[type=number], input:not([type]), select { min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--rule); border-radius: 10px; background: var(--field); color: var(--ink); width: 100%; }
+input[type=number] { font-variant-numeric: tabular-nums; }
+input:hover, select:hover { border-color: #B4AEA2; }
+input:focus-visible, select:focus-visible { outline: 3px solid var(--signal); outline-offset: 1px; border-color: var(--ink); }
+input[aria-invalid="true"] { border-color: var(--bad); }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+legend { padding: 0; margin-bottom: 12px; font-family: var(--condensed); font-weight: 600; font-size: 1.35rem; color: var(--ink); }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font-weight: 600; font-size: 0.98rem; cursor: pointer; text-decoration: none; }
+.btn:hover { box-shadow: 0 0 0 3px rgba(25, 25, 27, 0.12); }
+.btn.primary { background: var(--ink); color: var(--paper); }
+.btn.quiet-btn { border-color: transparent; text-decoration: underline; padding: 0 8px; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+.btn svg { width: 18px; height: 18px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Layout and colour pickers: native radios, drawn as faces */
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 18px 14px; }
+.opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; text-align: center; }
+.opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.opt .face { position: relative; width: 84px; box-shadow: 0 0 0 4px #2A2A2E, 0 0 0 5px #4A4A50; margin: 6px 0 4px; }
+.opt input:checked + .face { box-shadow: 0 0 0 4px #2A2A2E, 0 0 0 7px var(--signal); }
+.opt input:focus-visible + .face { outline: 3px solid var(--signal); outline-offset: 7px; }
+.opt .name { font-family: var(--condensed); font-weight: 600; font-size: 1.1rem; line-height: 1; color: var(--ink); }
+.opt .about { font-size: 0.8rem; line-height: 1.25; color: var(--muted); }
+.pal-row { display: flex; flex-wrap: wrap; gap: 22px; }
+.pal-row .face { width: 60px; }
+
+/* Values in the face's slots */
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 18px; }
+
+/* Lists: your faces, the gallery */
+.cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 18px; }
+.card { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.card .face { position: relative; width: 112px; box-shadow: 0 0 0 5px #2A2A2E, 0 0 0 6px #4A4A50; margin: 6px 0 6px; }
+.card .name { font-family: var(--condensed); font-weight: 600; font-size: 1.2rem; line-height: 1; color: var(--ink); }
+.card .about { font-size: 0.82rem; line-height: 1.3; color: var(--muted); min-height: 2.6em; }
+.card .by { font-size: 0.78rem; color: var(--muted); }
+.card .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.card .btn { min-height: 38px; padding: 0 14px; font-size: 0.9rem; }
+.card.current .face { box-shadow: 0 0 0 5px #2A2A2E, 0 0 0 8px var(--signal); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--rule); background: transparent; cursor: pointer; font-size: 0.92rem; }
+.chips button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+
+/* Drop a file */
+.drop { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border: 1.5px dashed #B4AEA2; border-radius: 14px; color: var(--muted); cursor: pointer; }
+.drop:hover, .drop.over { border-color: var(--ink); color: var(--ink); background: rgba(255, 255, 255, 0.3); }
+.drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.drop:focus-within { outline: 3px solid var(--signal); outline-offset: 2px; }
+.drop svg { width: 26px; height: 26px; flex: none; }
+
+/* Publish form */
+.pub { display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 16px; background: var(--paper-deep); }
+
+/* Alerts */
+.alerts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.alert { padding: 16px 18px; border-radius: 16px; background: var(--field); border: 1px solid #E2DED6; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; align-items: end; }
+.alert.off { opacity: 0.6; }
+.alert-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.alert-head h3 { font-size: 1.25rem; margin-right: auto; }
+.alert-head label { display: flex; align-items: center; gap: 8px; font-size: 0.92rem; cursor: pointer; }
+.alert-head input { width: 18px; height: 18px; accent-color: var(--ink); }
+.alert .field input, .alert .field select { min-height: 40px; }
+.alert .sound { display: flex; gap: 6px; }
+.alert .sound .btn { min-height: 40px; width: 40px; padding: 0; flex: none; }
+.alert-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 0.9rem; color: var(--muted); }
+.alert-foot .btn { min-height: 34px; padding: 0 10px; font-size: 0.88rem; }
+.tones { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Trimming a sound */
+.trim { display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 16px; background: var(--paper-deep); }
+.wave { position: relative; width: 100%; height: 120px; border-radius: 10px; background: var(--field); overflow: hidden; }
+.wave canvas { display: block; width: 100%; height: 100%; }
+.trim-ctl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+.trim-ctl input[type=range] { width: 100%; accent-color: var(--signal); }
+.trim-len { font-size: 0.92rem; color: var(--muted); }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
+.list li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.list .what { margin-right: auto; display: flex; flex-direction: column; min-width: 0; }
+.list .what b { font-weight: 600; color: var(--ink); }
+.list .what span { font-size: 0.85rem; color: var(--muted); }
+.list .btn { min-height: 38px; padding: 0 14px; font-size: 0.9rem; }
+
+/* Car profile: values */
+.pidform { display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 16px; background: var(--paper-deep); }
+.pidform .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; }
+.pidform .wide { grid-column: span 2; }
+.pidform .full { grid-column: 1 / -1; }
+.test { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; padding: 14px 16px; border-radius: 12px; background: var(--field); }
+.test output { font-family: var(--condensed); font-weight: 600; font-size: 1.4rem; color: var(--ink); min-width: 6ch; padding-bottom: 6px; }
+.err { color: var(--bad); font-size: 0.95rem; font-weight: 500; }
+
+/* The pod panel */
+.podcard { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px 24px; align-items: center; padding: 20px; border-radius: 16px; background: var(--field); border: 1px solid #E2DED6; }
+.podcard .face { position: relative; width: 120px; box-shadow: 0 0 0 6px #2A2A2E, 0 0 0 7px #4A4A50; margin: 8px; }
+.podcard dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 0.95rem; }
+.podcard dt { color: var(--muted); }
+.podcard dd { margin: 0; color: var(--ink); }
+.meter { height: 8px; border-radius: 4px; background: var(--paper-deep); overflow: hidden; margin-top: 6px; }
+.meter i { display: block; height: 100%; background: var(--ink); }
+.hw { display: flex; align-items: center; gap: 12px; grid-column: 1 / -1; }
+.hw button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: radial-gradient(circle at 42% 36%, #55555C 0%, #34343A 58%, #26262B 100%); box-shadow: inset 0 0 0 1px #5E5E66; display: grid; place-items: center; cursor: pointer; }
+.hw svg { width: 18px; height: 18px; display: block; }
+.hw span { font-size: 0.88rem; color: var(--muted); }
+.podfaces .face { position: relative; width: 44px; flex: none; }
+.podfaces li.on .what b::after { content: "  on screen"; font-weight: 500; color: var(--signal-text); font-size: 0.85rem; }
+
+@media (max-width: 960px) {
+  .top { padding: 0 20px; height: 60px; }
+  .top h1 { font-size: 1.3rem; padding-left: 12px; }
+  .proto { display: none; }
+  .studio { grid-template-columns: minmax(0, 1fr); padding: 0 20px 48px; }
+  .side { display: contents; }
+  .live { position: sticky; top: 0; z-index: 5; flex-direction: row; gap: 14px; padding: 10px 0; background: var(--paper); border-bottom: 1px solid var(--rule); }
+  .live::before { content: ""; position: absolute; inset: 0 -20px; z-index: -1; background: var(--paper); }
+  .pod { width: 96px; flex: none; }
+  .now { text-align: left; flex: 1; min-height: 0; }
+  .now-face { font-size: 1.25rem; }
+  .now-note { font-size: 0.85rem; }
+  .drivebox { padding: 14px 0 4px; }
+  .trip button { font-size: 0.72rem; }
+  .desk { padding-top: 10px; }
+  .tabs { position: sticky; top: 117px; z-index: 4; background: var(--paper); margin: 0 -20px 22px; padding: 0 12px; }
+  .tabs button { font-size: 1.15rem; padding: 10px 12px 8px; }
+  .alert { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pidform .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trim-ctl { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#desk">Skip to Face Studio</a>
+
+<header class="top">
+  <a class="mark" href="./" aria-label="OBDbuddy home">
+    <svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#19191B"/><path d="M5.3 20.6 A11 11 0 0 1 9.5 5.5" fill="none" stroke="#FF6A1A" stroke-width="2.6" stroke-linecap="round"/><circle cx="11" cy="14" r="3.6" fill="#F2F0EB"/><circle cx="19.5" cy="14" r="3.6" fill="#F2F0EB"/><circle cx="11.6" cy="14.6" r="1.6" fill="#19191B"/><circle cx="20.1" cy="14.6" r="1.6" fill="#19191B"/></svg>
+    OBDbuddy
+  </a>
+  <h1>Face Studio</h1>
+  <p class="proto">An early version. The pod here is simulated until yours arrives, and published faces stay in this browser.</p>
+</header>
+
+<main class="studio">
+  <div class="side">
+    <section class="live" aria-label="The pod, live">
+      <div class="pod">
+        <img src="assets/pod-stage.webp" alt="" width="720" height="876" fetchpriority="high">
+        <div class="face" id="stageFace" role="img" aria-label="Pod face"></div>
+        <img class="glass" src="assets/pod-glass.webp" alt="" width="720" height="876">
+      </div>
+      <div class="now">
+        <p class="now-face" id="nowFace">Face</p>
+        <p class="now-note" id="nowNote" aria-live="polite"></p>
+      </div>
+    </section>
+    <div class="drivebox">
+      <button type="button" class="quiet" id="quiet" hidden>Quiet this alert</button>
+      <ol class="trip" id="trip" aria-label="Where the simulated drive is"></ol>
+      <p class="tripnote" id="tripNote" hidden>Launch runs its own standing start, so the drive pauses.</p>
+      <p class="livebadge" id="liveBadge" hidden>Showing live data from your pod</p>
+      <label class="switch"><input type="checkbox" id="soundOn"> Play alert sounds</label>
+      <details class="try" id="try">
+        <summary>Try values</summary>
+        <p>Drag a value past its levels to see the face change and hear its alert. It stays there until you let it follow the drive again.</p>
+        <div id="pins"></div>
+      </details>
+    </div>
+  </div>
+
+  <div class="desk" id="desk">
+    <div class="tabs" role="tablist" aria-label="Face Studio">
+      <button type="button" role="tab" id="t-face" aria-controls="p-face" aria-selected="true">Face</button>
+      <button type="button" role="tab" id="t-alerts" aria-controls="p-alerts" aria-selected="false" tabindex="-1">Alerts</button>
+      <button type="button" role="tab" id="t-car" aria-controls="p-car" aria-selected="false" tabindex="-1">Car</button>
+      <button type="button" role="tab" id="t-gallery" aria-controls="p-gallery" aria-selected="false" tabindex="-1">Gallery</button>
+      <button type="button" role="tab" id="t-pod" aria-controls="p-pod" aria-selected="false" tabindex="-1">Pod</button>
+    </div>
+    <div class="notice" id="notice" role="status" hidden><span id="noticeText"></span><button type="button" id="noticeAct" hidden></button></div>
+
+    <!-- Face -->
+    <section class="panel" id="p-face" role="tabpanel" aria-labelledby="t-face">
+      <div class="row">
+        <label class="field grow"><span>Name</span><input type="text" id="fName" maxlength="24" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <fieldset>
+        <legend>Layout</legend>
+        <div class="tpl-grid" id="tplGrid"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Colours</legend>
+        <div class="pal-row" id="palRow"></div>
+      </fieldset>
+      <fieldset id="slotBox">
+        <legend>Values</legend>
+        <div class="slots" id="slots"></div>
+        <p class="hint" id="slotHint"></p>
+      </fieldset>
+      <fieldset id="launchBox" hidden>
+        <legend>Shift lights</legend>
+        <div class="row">
+          <label class="field"><span>Shift at, rpm</span><input type="number" id="fShift" min="2000" max="12000" step="100"></label>
+          <label class="field"><span>First light at, rpm</span><input type="number" id="fLights" min="1000" max="11800" step="100"></label>
+        </div>
+        <p class="hint">The lights fill from the first one up to your shift point, then flash red.</p>
+      </fieldset>
+      <div class="actions">
+        <button type="button" class="btn primary" id="aSave">Save to your faces</button>
+        <button type="button" class="btn" id="aSend">Send to the pod</button>
+        <button type="button" class="btn" id="aLink">Copy a share link</button>
+        <button type="button" class="btn" id="aFile">Download the file</button>
+        <button type="button" class="btn" id="aPub" aria-expanded="false" aria-controls="pubForm">Publish to the gallery</button>
+      </div>
+      <form class="pub" id="pubForm" hidden>
+        <h3>Publish to the gallery</h3>
+        <div class="row">
+          <label class="field grow"><span>Your name, as others see it (optional)</span><input type="text" id="pubBy" maxlength="32" autocomplete="nickname"></label>
+          <label class="field grow"><span>What it’s for (optional)</span><input type="text" id="pubAbout" maxlength="80"></label>
+        </div>
+        <p class="hint">Faces carry their layout, colours and values only. Your alert levels, sounds and car profile stay with you.</p>
+        <div class="actions"><button type="submit" class="btn primary">Publish</button><button type="button" class="btn quiet-btn" id="pubCancel">Cancel</button></div>
+      </form>
+      <h2>Your faces</h2>
+      <ul class="cards" id="mine"></ul>
+      <p class="empty" id="mineEmpty">Faces you save stay in this browser. Save one and it shows here.</p>
+      <label class="drop" id="drop">
+        <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 4 v12 M8 11 l5 5 l5 -5 M5 19 v3 h16 v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Open a face or car profile: choose a file, or drop one anywhere on the page.</span>
+        <input type="file" id="fileIn" accept=".obdface,.obdprofile,.json,application/json">
+      </label>
+    </section>
+
+    <!-- Alerts -->
+    <section class="panel" id="p-alerts" role="tabpanel" aria-labelledby="t-alerts" hidden>
+      <p class="lede">The pod watches these values whichever face is on. Past a level it plays that level’s sound, and in an alarm the face can hand over to the value until it settles. The same levels colour the faces.</p>
+      <ul class="alerts" id="alerts"></ul>
+      <div class="row">
+        <label class="field grow"><span>Watch another value</span><select id="alertAdd"></select></label>
+      </div>
+      <h2>Sounds</h2>
+      <div class="tones" id="tones" role="group" aria-label="Sounds to try"></div>
+      <h3>Your own sounds</h3>
+      <p class="hint">Upload a clip and trim it to the bit you want, up to 3 seconds. Your sounds stay in this browser and go to your pod with your car profile. They aren’t published with faces.</p>
+      <label class="drop" id="clipDrop">
+        <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M4 11 h4 l5 -4.5 v13 l-5 -4.5 h-4 Z" fill="currentColor"/><path d="M17 9.5 q2.4 3.5 0 7 M19.8 7 q4.4 6 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <span>Choose a sound file: MP3, WAV, OGG or M4A.</span>
+        <input type="file" id="clipIn" accept="audio/*,.mp3,.wav,.ogg,.m4a">
+      </label>
+      <div class="trim" id="trim" hidden>
+        <h3 id="trimTitle">Trim</h3>
+        <div class="wave"><canvas id="wave" aria-hidden="true"></canvas></div>
+        <div class="trim-ctl">
+          <label class="field"><span>Start <output id="tStartOut"></output></span><input type="range" id="tStart" min="0" max="1" step="0.01" value="0"></label>
+          <label class="field"><span>End <output id="tEndOut"></output></span><input type="range" id="tEnd" min="0" max="1" step="0.01" value="1"></label>
+        </div>
+        <p class="trim-len" id="trimLen"></p>
+        <div class="row"><label class="field grow"><span>Name</span><input type="text" id="clipName" maxlength="24" autocomplete="off"></label></div>
+        <div class="actions">
+          <button type="button" class="btn" id="clipPlay">Play the selection</button>
+          <button type="button" class="btn primary" id="clipSave">Save the sound</button>
+          <button type="button" class="btn quiet-btn" id="clipCancel">Cancel</button>
+        </div>
+      </div>
+      <ul class="list" id="mySounds"></ul>
+    </section>
+
+    <!-- Car -->
+    <section class="panel" id="p-car" role="tabpanel" aria-labelledby="t-car" hidden>
+      <p class="lede">Speed, revs, temperatures, boost and battery voltage work on any car with a CAN OBD port. Add the values your car keeps to itself with the PIDs you know, and your faces can show them.</p>
+      <div class="row">
+        <label class="field grow"><span>Profile name</span><input type="text" id="cName" maxlength="32" autocomplete="off"></label>
+        <label class="field grow"><span>Car</span><input type="text" id="cCar" maxlength="60" autocomplete="off" placeholder="Make, model, year and engine"></label>
+      </div>
+      <h2>Values from your car</h2>
+      <ul class="list" id="pids"></ul>
+      <p class="empty" id="pidsEmpty">No values of your own yet.</p>
+      <div class="actions"><button type="button" class="btn" id="pidAdd">Add a value</button></div>
+      <form class="pidform" id="pidForm" hidden novalidate>
+        <h3 id="pidTitle">New value</h3>
+        <div class="grid">
+          <label class="field wide"><span>Name</span><input type="text" id="pName" maxlength="32" placeholder="Gearbox oil temperature"></label>
+          <label class="field"><span>Label on faces</span><input type="text" id="pLab" maxlength="8" placeholder="TRANS"></label>
+          <label class="field"><span>Unit</span><input type="text" id="pUnit" maxlength="8" placeholder="°C"></label>
+          <label class="field"><span>Header</span><input type="text" id="pHeader" maxlength="8" placeholder="7E0" spellcheck="false"></label>
+          <label class="field"><span>Mode</span><select id="pMode">
+            <option value="01">01 Current data</option><option value="02">02 Freeze frame</option><option value="09">09 Vehicle info</option>
+            <option value="21">21 Read by local ID</option><option value="22" selected>22 Read by ID</option></select></label>
+          <label class="field"><span>PID</span><input type="text" id="pPid" maxlength="4" placeholder="1310" spellcheck="false"></label>
+          <label class="field"><span>Read every, s</span><input type="number" id="pEvery" min="1" max="60" step="1" value="1"></label>
+          <label class="field wide"><span>Formula (A to H are the reply’s bytes)</span><input type="text" id="pFormula" maxlength="120" placeholder="A-40" spellcheck="false"></label>
+          <label class="field"><span>Lowest</span><input type="number" id="pMin" step="any"></label>
+          <label class="field"><span>Highest</span><input type="number" id="pMax" step="any"></label>
+          <label class="field"><span>Decimals</span><select id="pDp"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
+          <label class="field"><span>Alert when it’s</span><select id="pSide"><option value="hi">Too high</option><option value="lo">Too low</option></select></label>
+          <label class="field"><span>Warn at</span><input type="number" id="pWarn" step="any"></label>
+          <label class="field"><span>Alarm at</span><input type="number" id="pAlarm" step="any"></label>
+        </div>
+        <div class="test">
+          <label class="field"><span>Try a reply, in hex bytes</span><input type="text" id="pBytes" maxlength="32" placeholder="7A 00" spellcheck="false"></label>
+          <output id="pResult" aria-live="polite">–</output>
+          <button type="button" class="btn" id="pAsk" hidden>Ask the car</button>
+        </div>
+        <p class="err" id="pErr" role="alert"></p>
+        <div class="actions">
+          <button type="submit" class="btn primary">Save the value</button>
+          <button type="button" class="btn quiet-btn" id="pCancel">Cancel</button>
+          <button type="button" class="btn" id="pDel" hidden>Remove the value</button>
+        </div>
+      </form>
+      <p class="hint">OBDbuddy only reads from the car. A value can use modes 01, 02, 09, 21 and 22, which ask for data and change nothing.</p>
+      <div class="actions">
+        <button type="button" class="btn" id="cSend">Send to the pod</button>
+        <button type="button" class="btn" id="cFile">Download the profile</button>
+      </div>
+    </section>
+
+    <!-- Gallery -->
+    <section class="panel" id="p-gallery" role="tabpanel" aria-labelledby="t-gallery" hidden>
+      <p class="lede">Faces to start from. Open one to change it and save it as yours.</p>
+      <div class="chips" id="galFilter" role="group" aria-label="Show layouts"></div>
+      <h2>From OBDbuddy</h2>
+      <ul class="cards" id="galBuilt"></ul>
+      <h2>Published from this browser</h2>
+      <ul class="cards" id="galLocal"></ul>
+      <p class="empty" id="galLocalEmpty">Faces you publish show here. The shared gallery, with faces from other owners, comes with the pod.</p>
+    </section>
+
+    <!-- Pod -->
+    <section class="panel" id="p-pod" role="tabpanel" aria-labelledby="t-pod" hidden>
+      <div id="podOff" class="panel">
+        <p class="lede">Connect your pod to send it faces, your alert sounds and your car profile. Face Studio talks to it over USB or Bluetooth from Chrome or Edge.</p>
+        <div class="actions">
+          <button type="button" class="btn primary" id="cUsb">Connect over USB</button>
+          <button type="button" class="btn" id="cBle">Connect over Bluetooth</button>
+          <button type="button" class="btn" id="cSim">Try a simulated pod</button>
+        </div>
+        <p class="hint" id="podSupport"></p>
+      </div>
+      <div id="podOn" class="panel" hidden>
+        <div class="podcard">
+          <div class="face" id="podFace" role="img" aria-label="The face on the pod"></div>
+          <dl id="podInfo"></dl>
+          <div class="hw" id="podHw" hidden>
+            <button type="button" data-b="back" aria-label="The pod’s back button: previous face"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 L6.5 10 L12.5 16" fill="none" stroke="#C9C9D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button type="button" data-b="fwd" aria-label="The pod’s forward button: next face"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4 L13.5 10 L7.5 16" fill="none" stroke="#C9C9D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <span>The simulated pod’s buttons</span>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn primary" id="pSendFace">Send this face</button>
+          <button type="button" class="btn" id="pSendCar">Send the car profile</button>
+          <button type="button" class="btn quiet-btn" id="pOff">Disconnect</button>
+        </div>
+        <label class="switch" style="align-self:flex-start"><input type="checkbox" id="pLive"> Preview faces with the pod’s live data</label>
+        <h2>Faces on the pod</h2>
+        <ol class="list podfaces" id="podFaces"></ol>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="assets/face.js?v=20261208"></script>
+<script src="assets/drive.js?v=20261208"></script>
+<script src="assets/obdfile.js?v=20261208"></script>
+<script src="assets/podlink.js?v=20261208"></script>
+<script src="assets/studio.js?v=20261208"></script>
+</body>
+</html>

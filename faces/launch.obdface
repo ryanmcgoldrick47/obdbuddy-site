@@ -1,0 +1,14 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Launch",
+    "template": "launch",
+    "palette": "ink",
+    "slots": [],
+    "about": "Shift lights, 0–100 and ¼ mile",
+    "author": "OBDbuddy",
+    "shift": 6000,
+    "lightsFrom": 3300
+  }
+}

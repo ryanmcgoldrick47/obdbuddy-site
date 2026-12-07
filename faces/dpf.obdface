@@ -1,0 +1,15 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "DPF",
+    "template": "graph",
+    "palette": "ink",
+    "slots": [
+      "egt",
+      "soot"
+    ],
+    "about": "Exhaust temperature, last minute",
+    "author": "OBDbuddy"
+  }
+}

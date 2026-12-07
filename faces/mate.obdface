@@ -1,0 +1,15 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Mate",
+    "template": "buddy",
+    "palette": "ink",
+    "slots": [
+      "ect",
+      "atf"
+    ],
+    "about": "A character that reacts to the car",
+    "author": "OBDbuddy"
+  }
+}

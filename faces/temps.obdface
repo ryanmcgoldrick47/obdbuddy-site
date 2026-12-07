@@ -1,0 +1,15 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Temps",
+    "template": "duo",
+    "palette": "ice",
+    "slots": [
+      "ect",
+      "atf"
+    ],
+    "about": "Coolant and gearbox oil",
+    "author": "OBDbuddy"
+  }
+}

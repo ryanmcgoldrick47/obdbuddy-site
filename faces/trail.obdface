@@ -1,0 +1,14 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Trail",
+    "template": "tilt",
+    "palette": "sand",
+    "slots": [
+      "spd"
+    ],
+    "about": "Pitch and roll",
+    "author": "OBDbuddy"
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "faces": [
+    {
+      "file": "mate.obdface",
+      "face": {
+        "name": "Mate",
+        "template": "buddy",
+        "palette": "ink",
+        "slots": [
+          "ect",
+          "atf"
+        ],
+        "about": "A character that reacts to the car",
+        "author": "OBDbuddy"
+      }
+    },
+    {
+      "file": "cruise.obdface",
+      "face": {
+        "name": "Cruise",
+        "template": "hero",
+        "palette": "ink",
+        "slots": [
+          "spd",
+          "econ"
+        ],
+        "about": "Speed, with economy below",
+        "author": "OBDbuddy"
+      }
+    },
+    {
+      "file": "launch.obdface",
+      "face": {
+        "name": "Launch",
+        "template": "launch",
+        "palette": "ink",
+        "slots": [],
+        "about": "Shift lights, 0–100 and ¼ mile",
+        "author": "OBDbuddy",
+        "shift": 6000,
+        "lightsFrom": 3300
+      }
+    },
+    {
+      "file": "tow.obdface",
+      "face": {
+        "name": "Tow",
+        "template": "trio",
+        "palette": "ink",
+        "slots": [
+          "atf",
+          "ect",
+          "boost"
+        ],
+        "about": "Gearbox oil, coolant, boost",
+        "author": "OBDbuddy"
+      }
+    },
+    {
+      "file": "trail.obdface",
+      "face": {
+        "name": "Trail",
+        "template": "tilt",
+        "palette": "sand",
+        "slots": [
+          "spd"
+        ],
+        "about": "Pitch and roll",
+        "author": "OBDbuddy"
+      }
+    },
+    {
+      "file": "boost.obdface",
+      "face": {
+        "name": "Boost",
+        "template": "needle",
+        "palette": "ink",
+        "slots": [
+          "boost",
+          "egt"
+        ],
+        "about": "A needle for boost",
+        "author": "OBDbuddy"
+      }
+    },
+    {
+      "file": "temps.obdface",
+      "face": {
+        "name": "Temps",
+        "template": "duo",
+        "palette": "ice",
+        "slots": [
+          "ect",
+          "atf"
+        ],
+        "about": "Coolant and gearbox oil",
+        "author": "OBDbuddy"
+      }
+    },
+    {
+      "file": "engine.obdface",
+      "face": {
+        "name": "Engine",
+        "template": "quad",
+        "palette": "night",
+        "slots": [
+          "boost",
+          "egt",
+          "volt",
+          "lph"
+        ],
+        "about": "Four values, night colours",
+        "author": "OBDbuddy"
+      }
+    },
+    {
+      "file": "dpf.obdface",
+      "face": {
+        "name": "DPF",
+        "template": "graph",
+        "palette": "ink",
+        "slots": [
+          "egt",
+          "soot"
+        ],
+        "about": "Exhaust temperature, last minute",
+        "author": "OBDbuddy"
+      }
+    }
+  ]
+}

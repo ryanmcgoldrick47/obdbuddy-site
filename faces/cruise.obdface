@@ -1,0 +1,15 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Cruise",
+    "template": "hero",
+    "palette": "ink",
+    "slots": [
+      "spd",
+      "econ"
+    ],
+    "about": "Speed, with economy below",
+    "author": "OBDbuddy"
+  }
+}
