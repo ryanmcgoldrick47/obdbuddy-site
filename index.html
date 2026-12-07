@@ -114,12 +114,16 @@ h2 { font-size: clamp(2.3rem, 4.2vw, 3.7rem); line-height: 0.98; letter-spacing:
 .tones button:hover { box-shadow: 0 0 0 3px rgba(25, 25, 27, 0.12); }
 h3 { font-size: 1.75rem; line-height: 1.05; margin-top: 18px; }
 
-/* Drawings of the pod */
-.views { position: relative; width: 100%; max-width: 600px; aspect-ratio: 568 / 292; margin-top: 8px; }
-.views > img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.views > .face { left: 5.2817%; top: 20.5479%; width: 28.169%; }
-.views-cap { position: relative; width: 100%; max-width: 600px; height: 3.2em; font-size: 0.88rem; line-height: 1.3; color: var(--muted); }
-.views-cap span { position: absolute; top: 0; transform: translateX(-50%); text-align: center; white-space: nowrap; }
+/* The pod all the way round (assets/spin.js) */
+.spin { width: 100%; max-width: 600px; margin: 0; }
+.spin-view { position: relative; width: 100%; aspect-ratio: 1; border-radius: 18px; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.spin.is-dragging .spin-view { cursor: grabbing; }
+.spin-view img, .spin-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; -webkit-user-drag: none; }
+.spin-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; font-size: 0.95rem; color: var(--muted); }
+.spin-bar[hidden] { display: none; }
+.spin-go { display: flex; gap: 8px; }
+.spin-go button { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; cursor: pointer; font-weight: 600; font-size: 1rem; color: var(--ink); }
+.spin-go button:hover { box-shadow: 0 0 0 3px rgba(25, 25, 27, 0.12); }
 .slide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 600px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .slide li { display: flex; flex-direction: column; gap: 10px; font-size: 0.95rem; line-height: 1.4; color: var(--text); counter-increment: step; }
 .slide img { width: 100%; height: auto; display: block; background: #F3F0EA; border-radius: 14px; }
@@ -250,13 +254,19 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
       <p class="when"><b>9:20</b> Parked</p>
       <h2 id="h-park">Clean on the dash</h2>
       <p>52 mm across, the size of a standard gauge, and 24 mm deep. Nothing on the front but the screen: the buttons, speaker, USB-C socket and the mount’s release tab are all on the back.</p>
-      <div>
-        <div class="views">
-          <img src="assets/pod-views.svg" alt="The pod from the front, showing only the screen; from the back, with three buttons, a speaker grille and the USB-C socket; and from the side, 24 mm deep" width="568" height="292">
-          <div class="face" id="viewsFace" aria-hidden="true"></div>
+      <figure class="spin" id="spin">
+        <div class="spin-view">
+          <img src="assets/spin/00.webp" alt="The pod on its mount, seen from the front at an angle, with a USB-C cable plugged into its back" width="960" height="960" loading="lazy" decoding="async">
         </div>
-        <p class="views-cap" aria-hidden="true"><span style="left: 19.37%">Front</span><span style="left: 60.14%">Back</span><span style="left: 90.77%">Side</span></p>
-      </div>
+        <figcaption class="spin-bar" hidden>
+          <span>Drag to turn it.</span>
+          <span class="spin-go" role="group" aria-label="Turn it to">
+            <button type="button" data-turn="front">Front</button>
+            <button type="button" data-turn="side">Side</button>
+            <button type="button" data-turn="back">Back</button>
+          </span>
+        </figcaption>
+      </figure>
       <p>To take it inside, press the tab behind the pod and slide it towards you. The mount stays on the dash at your angle. Take the pod in for updates, backups and the summer heat.</p>
       <ol class="slide">
         <li><img src="assets/slide-1.svg" alt="Side view: the tab behind the pod pressed down, so the latch lets go" width="281" height="211"><span>Press the tab behind the pod.</span></li>
@@ -285,6 +295,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
 </footer>
 
 <script src="assets/face.js"></script>
-<script src="assets/site.js"></script>
+<script src="assets/site.js?v=20261207"></script>
+<script src="assets/spin.js?v=20261207"></script>
 </body>
 </html>

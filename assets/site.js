@@ -154,9 +154,9 @@
   }
 
   // ---------- Drawing ----------
-  const stageEl = $('stageFace'), viewsEl = $('viewsFace');
+  const stageEl = $('stageFace');
   const tickNow = () => (reduced ? 10 : drive.tick);
-  let galleryOn = false, viewsOn = false;
+  let galleryOn = false;
 
   function alertNow() {
     if (ack) return null;
@@ -193,7 +193,6 @@
         b.setAttribute('aria-pressed', String(i === faceIdx));
       });
     }
-    if (viewsOn) viewsEl.innerHTML = OBDFace.render(withPal(FACES[faceByName('Cruise')]), drive.sig, drive.hist, tickNow());
   }
 
   // ---------- Faces to try ----------
@@ -232,14 +231,11 @@
     }, { rootMargin: '-45% 0px -50% 0px' });
     document.querySelectorAll('.chapter[data-scen]').forEach((c) => io.observe(c));
     const seen = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (e.target === list) galleryOn = e.isIntersecting;
-        if (e.target === viewsEl) viewsOn = e.isIntersecting;
-      });
+      entries.forEach((e) => { if (e.target === list) galleryOn = e.isIntersecting; });
       paint();
     }, { rootMargin: '120px 0px' });
-    seen.observe(list); seen.observe(viewsEl);
-  } else { galleryOn = true; viewsOn = true; }
+    seen.observe(list);
+  } else { galleryOn = true; }
 
   // ---------- Alert sounds: pick one to hear it. All six are made here in the browser; nothing is downloaded. ----------
   let audio = null, master = null, noiseBuf = null;
