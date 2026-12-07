@@ -177,6 +177,40 @@
     }
   }
 
+  // ---------- Hear when it's ready: the sign-up goes to the gallery Worker (or the local one while testing) ----------
+  const signup = $('signup');
+  if (signup) {
+    const API = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'http://127.0.0.1:8787/api' : '/api';
+    const f = signup.elements, status = signup.querySelector('.su-status'), btn = signup.querySelector('button[type=submit]');
+    const OFFLINE = 'Couldn’t sign you up just now. Try again in a minute, or email hello@obdbuddy.app.';
+    const say = (t, bad) => { status.textContent = t; status.classList.toggle('bad', !!bad); };
+    f.email.addEventListener('input', () => f.email.removeAttribute('aria-invalid'));
+    signup.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = f.email.value.trim();
+      if (!email || !f.email.checkValidity()) {
+        f.email.setAttribute('aria-invalid', 'true');
+        say(email ? 'That email address doesn’t look right. Check it and try again.' : 'Enter your email address.', true);
+        f.email.focus();
+        return;
+      }
+      btn.disabled = true;
+      say('Signing you up…');
+      try {
+        const r = await fetch(API + '/interest', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, car: f.car.value.trim(), website: f.website.value }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { say(j.error || OFFLINE, true); return; }
+        signup.reset();
+        say('Signed up. We’ll email you when the first run opens.');
+      } catch (err) {
+        say(OFFLINE, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
   // ---------- Run ----------
   setScen('cold', true);
   setInterval(() => {

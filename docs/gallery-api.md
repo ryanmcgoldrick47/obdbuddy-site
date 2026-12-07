@@ -79,6 +79,21 @@ Content-Type: application/json
 
 Answers `{ "ok": true, "counted": true, "likes": 5, "opens": 41 }`; `counted` is false when this visitor already did it today.
 
+### Hear when it's ready (news sign-up)
+
+The home page's sign-up form, in "Where it's at":
+
+```
+POST /api/interest
+Content-Type: application/json
+
+{ "email": "sam@example.com", "car": "Make, model and year", "website": "" }
+```
+
+Answers `201 { "ok": true }`, the same for a new email and one already on the list, so the form can't be used to check who signed up. A repeat keeps the first date and only replaces the car when a new one is given. `car` is optional (80 characters); `website` is the hidden robot field (filled in: answered `201` and not kept). Refusals: `400` no email or one that doesn't look right, `413` too long, `415` not JSON, `403` from another site, `429` five sign-ups an hour from one visitor, `503` 2,000 in a day. The page shows the `error` sentence as it is.
+
+The list is private: nothing on the site shows it, no IP address is kept with an email, and nothing is emailed automatically. When there's news, the CSV goes into a newsletter tool that adds the unsubscribe link the form promises.
+
 ### Looking after it
 
 With `Authorization: Bearer <admin token>` (a Worker secret):
@@ -86,3 +101,5 @@ With `Authorization: Bearer <admin token>` (a Worker secret):
 - `GET /api/admin/faces`: the last 100 faces, hidden and reported first, with their report counts.
 - `POST /api/admin/faces/<id>/hide` and `/show` (showing clears the reports).
 - `DELETE /api/faces/<id>` takes any face down.
+- `GET /api/admin/interest`: the sign-up list, newest first (`{ "count", "signups": [{ "email", "car", "created", "updated" }] }`); add `?format=csv` for a spreadsheet.
+- `DELETE /api/admin/interest/<email>`: takes someone off the list, for example when they email to ask.

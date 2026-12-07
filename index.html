@@ -146,6 +146,22 @@ h3 { font-size: 1.75rem; line-height: 1.05; margin-top: 18px; }
 .after h2 { font-size: clamp(2rem, 3.4vw, 2.9rem); }
 .after .go { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1.5px solid var(--ink); font-weight: 600; font-size: 1rem; text-decoration: none; color: var(--ink); }
 .after .go:hover { box-shadow: 0 0 0 3px rgba(25, 25, 27, 0.12); }
+.signup .go { background: none; cursor: pointer; }
+.after .go:disabled { opacity: 0.55; box-shadow: none; cursor: default; }
+.signup { display: flex; flex-direction: column; gap: 14px; margin: 8px 0; padding: 24px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.signup h3 { font-size: 1.6rem; }
+.signup .field { display: flex; flex-direction: column; gap: 6px; }
+.signup label { font-weight: 600; font-size: 0.95rem; color: var(--ink); }
+.signup label span { font-weight: 400; color: var(--muted); }
+.signup input { width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--rule); border-radius: 10px; background: #F3F0EA; font: inherit; font-size: 1rem; color: var(--ink); }
+.signup input::placeholder { color: #8A857C; }
+.signup input:focus { border-color: var(--ink); }
+.signup input[aria-invalid="true"] { border-color: var(--signal-text); }
+.su-status:empty { display: none; }
+.su-status { font-weight: 600; color: var(--ink); }
+.su-status.bad { color: var(--signal-text); }
+.signup .fine { font-size: 0.88rem; color: var(--muted); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; font-size: 0.88rem; color: var(--muted); }
 footer a { color: inherit; }
 
@@ -315,6 +331,22 @@ footer a { color: inherit; }
   <section aria-labelledby="h-status">
     <h2 id="h-status">Where it’s at</h2>
     <p>OBDbuddy is in development in Australia. Prototypes come first, then a small first run.</p>
+    <form class="signup" id="signup" aria-labelledby="h-signup" novalidate>
+      <h3 id="h-signup">Hear when it’s ready</h3>
+      <p>Leave your email and we’ll tell you when the first run opens. Add your car if you like: it helps us choose which cars to support first.</p>
+      <div class="field">
+        <label for="su-email">Email</label>
+        <input id="su-email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" required>
+      </div>
+      <div class="field">
+        <label for="su-car">Your car <span>(optional)</span></label>
+        <input id="su-car" name="car" type="text" maxlength="80" placeholder="Make, model and year" autocomplete="off">
+      </div>
+      <div class="vh" aria-hidden="true"><label for="su-web">Leave this empty</label><input id="su-web" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+      <button class="go" type="submit">Sign up</button>
+      <p class="su-status" role="status" aria-live="polite"></p>
+      <p class="fine">We’ll only email you about OBDbuddy, and every email has a link to stop them. To come off the list any time, email hello@obdbuddy.app.</p>
+    </form>
     <p>Questions or ideas? Email <a href="mailto:hello@obdbuddy.app">hello@obdbuddy.app</a>.</p>
   </section>
 </div>
@@ -327,7 +359,7 @@ footer a { color: inherit; }
 <script src="assets/obdfile.js?v=20261208b"></script>
 <script src="assets/face.js?v=20261208b"></script>
 <script src="assets/drive.js?v=20261208b"></script>
-<script src="assets/site.js?v=20261208b"></script>
+<script src="assets/site.js?v=20261208c"></script>
 <script src="assets/spin.js?v=20261207c"></script>
 </body>
 </html>
