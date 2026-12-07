@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OBDbuddy: real car data, with a face</title>
+<meta name="description" content="A small round pod for your dash. It reads your car through the OBD port and shows speed, temperatures, boost, gearbox oil and DPF as faces you choose, with the slope and heading from its own sensors.">
+<link rel="canonical" href="https://obdbuddy.app/">
+<meta name="theme-color" content="#EAE7E1">
+<meta name="color-scheme" content="light">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OBDbuddy">
+<meta property="og:title" content="OBDbuddy: real car data, with a face">
+<meta property="og:description" content="A small round pod for your dash that shows what your car is doing as faces you choose.">
+<meta property="og:url" content="https://obdbuddy.app/">
+<meta property="og:image" content="https://obdbuddy.app/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The OBDbuddy pod on its mount showing a face with eyes, beside four more faces: Cruise, Launch, Tow and Trail">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
+<style>
+:root {
+  --paper: #EAE7E1;
+  --paper-deep: #DFDBD3;
+  --ink: #19191B;
+  --text: #2B2A27;
+  --muted: #625E57;
+  --rule: #CBC5BA;
+  --signal: #FF6A1A;
+  --signal-text: #B4470F;
+  --condensed: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --sans: Barlow, 'Helvetica Neue', Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--text); font: 400 1.125rem/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; color: var(--ink); font-family: var(--condensed); font-weight: 600; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+a { color: var(--ink); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 6px; z-index: 20; }
+.skip:focus { left: 12px; }
+
+/* Header */
+.top { max-width: 1240px; margin: 0 auto; padding: 0 32px; height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.mark { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--condensed); font-weight: 600; font-size: 1.75rem; letter-spacing: 0.005em; color: var(--ink); }
+.mark svg { width: 30px; height: 30px; display: block; }
+.status { font-size: 0.95rem; color: var(--muted); }
+
+/* Layout: the drive on the left, the live pod on the right */
+.drive { max-width: 1240px; margin: 0 auto; padding: 0 32px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 500px); grid-template-areas: "story stage"; column-gap: 72px; }
+.story { grid-area: story; }
+.stage { grid-area: stage; position: sticky; top: 0; align-self: start; height: 100vh; min-height: 620px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+
+/* The pod */
+.pod { position: relative; width: min(100%, 360px, calc((100vh - 390px) * 240 / 292)); aspect-ratio: 240 / 292; }
+.pod > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.face { position: absolute; border-radius: 50%; overflow: hidden; background: #000; aspect-ratio: 1; }
+.face svg { display: block; width: 100%; height: 100%; }
+.pod > .face { left: 16.6667%; top: 10.9589%; width: 66.6667%; }
+
+.now { text-align: center; min-height: 4.6em; max-width: 30rem; }
+.now-face { font-family: var(--condensed); font-weight: 600; font-size: 1.6rem; line-height: 1.1; color: var(--ink); }
+.now-note { margin-top: 4px; font-size: 0.95rem; line-height: 1.45; color: var(--muted); }
+
+/* The three buttons, as on the back of the pod */
+.hw { display: flex; align-items: center; gap: 14px; }
+.hw button { width: 52px; height: 52px; border-radius: 50%; border: 0; background: radial-gradient(circle at 42% 36%, #55555C 0%, #34343A 58%, #26262B 100%); box-shadow: inset 0 0 0 1px #5E5E66, 0 1px 2px rgba(0, 0, 0, 0.25); display: grid; place-items: center; cursor: pointer; }
+.hw button.enter { width: 60px; height: 60px; }
+.hw button:active { transform: translateY(1px); box-shadow: inset 0 0 0 1px #5E5E66, inset 0 2px 4px rgba(0, 0, 0, 0.5); }
+.hw svg { width: 20px; height: 20px; display: block; }
+.hw-note { font-size: 0.85rem; color: var(--muted); text-align: center; }
+
+/* The drive, as stops on a line */
+.trip { list-style: none; margin: 6px 0 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: relative; }
+.trip::before { content: ""; position: absolute; left: 8.33%; right: 8.33%; top: 11px; height: 2px; background: var(--rule); }
+.trip button { width: 100%; background: none; border: 0; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; font-size: 0.82rem; line-height: 1.2; color: var(--muted); }
+.trip .dot { width: 12px; height: 12px; margin-top: 1px; border-radius: 50%; background: var(--paper); border: 2px solid var(--muted); position: relative; }
+.trip button[aria-current="step"] { color: var(--ink); font-weight: 600; }
+.trip button[aria-current="step"] .dot { background: var(--signal); border-color: var(--signal); box-shadow: 0 0 0 4px rgba(255, 106, 26, 0.22); }
+.trip button:hover .dot { border-color: var(--ink); }
+
+/* Chapters */
+.chapter { min-height: 92vh; padding: 14vh 0 10vh; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+.chapter.first { min-height: calc(100vh - 76px); padding-top: 4vh; }
+.when { display: flex; align-items: baseline; gap: 12px; font-size: 1rem; color: var(--muted); }
+.when b { font-family: var(--condensed); font-weight: 600; font-size: 1.25rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+h1 { font-size: clamp(3.1rem, 5.9vw, 5.7rem); line-height: 0.93; letter-spacing: -0.012em; }
+h2 { font-size: clamp(2.3rem, 4.2vw, 3.7rem); line-height: 0.98; letter-spacing: -0.005em; max-width: 14ch; }
+.lede { font-size: 1.32rem; line-height: 1.5; color: var(--text); max-width: 33rem; }
+.chapter p { max-width: 34rem; }
+.hint { font-size: 1rem; color: var(--muted); }
+.hint .m { display: none; }
+
+/* Faces you can put on the pod */
+.faces { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 24px; max-width: 34rem; }
+.faces button { width: 100%; background: none; border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.faces .face { position: relative; width: 100%; box-shadow: 0 0 0 5px #2A2A2E, 0 0 0 6px #4A4A50; margin: 6px 0 4px; }
+.faces button[aria-pressed="true"] .face { box-shadow: 0 0 0 5px #2A2A2E, 0 0 0 8px var(--signal); }
+.faces .name { font-family: var(--condensed); font-weight: 600; font-size: 1.2rem; line-height: 1; color: var(--ink); }
+.faces .about { font-size: 0.82rem; line-height: 1.3; color: var(--muted); }
+
+.tones { display: flex; flex-wrap: wrap; gap: 10px; }
+.tones button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; cursor: pointer; font-weight: 600; font-size: 1rem; color: var(--ink); }
+.tones button svg { width: 20px; height: 20px; }
+.tones button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.tones button:hover { box-shadow: 0 0 0 3px rgba(25, 25, 27, 0.12); }
+h3 { font-size: 1.75rem; line-height: 1.05; margin-top: 18px; }
+
+/* Drawings of the pod */
+.views { position: relative; width: 100%; max-width: 600px; aspect-ratio: 568 / 292; margin-top: 8px; }
+.views > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.views > .face { left: 5.2817%; top: 20.5479%; width: 28.169%; }
+.views-cap { position: relative; width: 100%; max-width: 600px; height: 3.2em; font-size: 0.88rem; line-height: 1.3; color: var(--muted); }
+.views-cap span { position: absolute; top: 0; transform: translateX(-50%); text-align: center; white-space: nowrap; }
+.slide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 600px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.slide li { display: flex; flex-direction: column; gap: 10px; font-size: 0.95rem; line-height: 1.4; color: var(--text); counter-increment: step; }
+.slide img { width: 100%; height: auto; display: block; background: #F3F0EA; border-radius: 14px; }
+.slide li span::before { content: counter(step) "  "; font-family: var(--condensed); font-weight: 600; font-size: 1.15rem; color: var(--ink); }
+
+/* After the drive */
+.after { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 72px; border-top: 1px solid var(--rule); }
+.after section { display: flex; flex-direction: column; gap: 16px; max-width: 34rem; }
+.after h2 { font-size: clamp(2rem, 3.4vw, 2.9rem); }
+footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; font-size: 0.88rem; color: var(--muted); }
+
+/* Phones and small tablets: the pod rides along at the top */
+@media (max-width: 900px) {
+  .top { padding: 0 20px; height: 64px; }
+  .drive { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "story"; padding: 0 20px; }
+  .stage { z-index: 5; height: auto; min-height: 0; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 10px 0 12px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+  .pod { width: 104px; flex: none; }
+  .now { text-align: left; min-height: 0; flex: 1; }
+  .now-face { font-size: 1.3rem; }
+  .now-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.85rem; }
+  .hw { flex-direction: column; gap: 8px; }
+  .hw button { width: 40px; height: 40px; }
+  .hw button.enter { width: 44px; height: 44px; }
+  .hw svg { width: 16px; height: 16px; }
+  .hw-note, .trip { display: none; }
+  .chapter, .chapter.first { min-height: 0; padding: 56px 0 24px; }
+  .hint .d { display: none; }
+  .hint .m { display: inline; }
+  .faces { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 14px; }
+  .faces .about { display: none; }
+  .after { grid-template-columns: minmax(0, 1fr); gap: 48px; padding: 64px 20px 0; }
+  footer { padding: 64px 20px 40px; }
+}
+@media (max-width: 900px) and (min-width: 600px) {
+  .pod { width: 132px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#story">Skip to the story</a>
+
+<header class="top">
+  <a class="mark" href="/" aria-label="OBDbuddy home">
+    <svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#19191B"/><path d="M5.3 20.6 A11 11 0 0 1 9.5 5.5" fill="none" stroke="#FF6A1A" stroke-width="2.6" stroke-linecap="round"/><circle cx="11" cy="14" r="3.6" fill="#F2F0EB"/><circle cx="19.5" cy="14" r="3.6" fill="#F2F0EB"/><circle cx="11.6" cy="14.6" r="1.6" fill="#19191B"/><circle cx="20.1" cy="14.6" r="1.6" fill="#19191B"/></svg>
+    OBDbuddy
+  </a>
+  <p class="status">In development in Australia</p>
+</header>
+
+<main class="drive">
+  <aside class="stage" aria-label="The pod, live">
+    <div class="pod">
+      <img src="assets/pod-stage.svg" alt="" width="240" height="292">
+      <div class="face" id="stageFace" role="img" aria-label="Pod face"></div>
+    </div>
+    <div class="now" aria-live="off">
+      <p class="now-face" id="nowFace">Mate</p>
+      <p class="now-note" id="nowNote">A winter morning. Temperatures show blue until they’re warm, and Mate shivers until the coolant passes 50 °C.</p>
+    </div>
+    <div class="hw" role="group" aria-label="The pod’s buttons">
+      <button type="button" id="hwBack" aria-label="Back: previous face"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 L6.5 10 L12.5 16" fill="none" stroke="#C9C9D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" id="hwEnter" class="enter" aria-label="Enter: change the face’s colours"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="#C9C9D0"/></svg></button>
+      <button type="button" id="hwFwd" aria-label="Forward: next face"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4 L13.5 10 L7.5 16" fill="none" stroke="#C9C9D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <p class="hw-note">The pod’s own three buttons: back, enter and forward.</p>
+    <ol class="trip" aria-label="Stops on the drive">
+      <li><button type="button" data-go="cold"><span class="dot"></span>Cold start</button></li>
+      <li><button type="button" data-go="hwy"><span class="dot"></span>Highway</button></li>
+      <li><button type="button" data-go="tow"><span class="dot"></span>Towing</button></li>
+      <li><button type="button" data-go="regen"><span class="dot"></span>DPF regen</button></li>
+      <li><button type="button" data-go="crawl"><span class="dot"></span>Low range</button></li>
+      <li><button type="button" data-go="park"><span class="dot"></span>Parked</button></li>
+    </ol>
+  </aside>
+
+  <div class="story" id="story">
+    <section class="chapter first" id="cold" data-scen="cold" aria-labelledby="h-cold">
+      <p class="when"><b>6:04</b> Cold start</p>
+      <h1 id="h-cold">Real car data,<br> with a face.</h1>
+      <p class="lede">OBDbuddy is a small round pod for your dash. It plugs into your car’s OBD port, reads what the engine and gearbox are doing, and shows it as faces you choose.</p>
+      <p class="hint">Scroll for one drive, from a cold start to camp. The pod <span class="d">on the right</span><span class="m">at the top</span> is live, and its buttons work.</p>
+    </section>
+
+    <section class="chapter" id="hwy" data-scen="hwy" aria-labelledby="h-hwy">
+      <p class="when"><b>6:40</b> Highway</p>
+      <h2 id="h-hwy">Pick a face, or make your own</h2>
+      <p>Start with nine layouts: one big number, two or three dials, four values, a needle, a graph, the slope, Mate, and Launch. Choose the values, colours and alert levels in Face Studio, and the pod shows them.</p>
+      <p>Launch fills its shift lights as the revs climb and flashes them red at your shift point. It times 0–100 km/h and the quarter mile from a standing start, for track days and the drag strip.</p>
+      <p>A face is a small file, so you can share one like a watch face and load faces other owners have made for the same car.</p>
+      <ul class="faces" id="faceList" aria-label="Faces to try on the pod"></ul>
+    </section>
+
+    <section class="chapter" id="tow" data-scen="tow" aria-labelledby="h-tow">
+      <p class="when"><b>7:15</b> Towing uphill</p>
+      <h2 id="h-tow">It speaks up</h2>
+      <p>Set a limit for any value. Past it, the pod sounds an alert and the face hands over to that value until it settles.</p>
+      <p>On this long climb with a van behind, the gearbox oil passes its warning level, then its alarm, and cools again over the crest.</p>
+      <p>Each alert can have its own sound. Choose one from the library, from a polite chime to an air horn, or upload a clip of your own and trim it to the bit you want. Try some:</p>
+      <div class="tones" role="group" aria-label="Alert sounds to try">
+        <button type="button" data-tone="chime" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8 h3 l4 -3.5 v11 l-4 -3.5 h-3 Z" fill="currentColor"/><path d="M13 7 q2 3 0 6 M15.5 5 q3.6 5 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Chime</button>
+        <button type="button" data-tone="beeps" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8 h3 l4 -3.5 v11 l-4 -3.5 h-3 Z" fill="currentColor"/><path d="M13 7 q2 3 0 6 M15.5 5 q3.6 5 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Beeps</button>
+        <button type="button" data-tone="airhorn" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8 h3 l4 -3.5 v11 l-4 -3.5 h-3 Z" fill="currentColor"/><path d="M13 7 q2 3 0 6 M15.5 5 q3.6 5 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Air horn</button>
+        <button type="button" data-tone="boing" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8 h3 l4 -3.5 v11 l-4 -3.5 h-3 Z" fill="currentColor"/><path d="M13 7 q2 3 0 6 M15.5 5 q3.6 5 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Boing</button>
+        <button type="button" data-tone="wahwah" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8 h3 l4 -3.5 v11 l-4 -3.5 h-3 Z" fill="currentColor"/><path d="M13 7 q2 3 0 6 M15.5 5 q3.6 5 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Wah-wah</button>
+        <button type="button" data-tone="rimshot" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8 h3 l4 -3.5 v11 l-4 -3.5 h-3 Z" fill="currentColor"/><path d="M13 7 q2 3 0 6 M15.5 5 q3.6 5 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Ba-dum-tss</button>
+      </div>
+    </section>
+
+    <section class="chapter" id="regen" data-scen="regen" aria-labelledby="h-regen">
+      <p class="when"><b>7:50</b> DPF regen</p>
+      <h2 id="h-regen">Values your dash doesn’t show</h2>
+      <p>Gearbox oil temperature, soot in the diesel particulate filter and when it burns off, 4WD and diff locks: most cars know these but keep them to themselves. Each one is read with a PID, a code that asks the car for that value, and the codes differ from car to car.</p>
+      <p>Make a profile for your car with the PIDs you know, add the faces that use them, and share it. Load a profile someone has made for the same car, and its values and faces are ready to use.</p>
+      <p>Speed, revs, temperatures, boost and battery voltage work on any car with a CAN OBD port, no profile needed.</p>
+    </section>
+
+    <section class="chapter" id="crawl" data-scen="crawl" aria-labelledby="h-crawl">
+      <p class="when"><b>8:30</b> Low range</p>
+      <h2 id="h-crawl">It feels the slope</h2>
+      <p>The pod has its own motion sensor and compass. Trail shows pitch and roll on a rocky climb; other faces can show cornering g or your heading.</p>
+      <p>Faces that need your position or altitude borrow them from your phone over Bluetooth. The pod asks you to connect the phone when a face needs it.</p>
+    </section>
+
+    <section class="chapter" id="park" data-scen="park" aria-labelledby="h-park">
+      <p class="when"><b>9:20</b> Parked</p>
+      <h2 id="h-park">Clean on the dash</h2>
+      <p>56 mm across and 24 mm deep. Nothing on the front but the screen: the buttons, speaker, USB-C socket and the mount’s release tab are all on the back.</p>
+      <div>
+        <div class="views">
+          <img src="assets/pod-views.svg" alt="The pod from the front, showing only the screen; from the back, with three buttons, a speaker grille and the USB-C socket; and from the side, 24 mm deep" width="568" height="292">
+          <div class="face" id="viewsFace" aria-hidden="true"></div>
+        </div>
+        <p class="views-cap" aria-hidden="true"><span style="left: 19.37%">Front</span><span style="left: 60.14%">Back</span><span style="left: 90.77%">Side</span></p>
+      </div>
+      <p>To take it inside, press the tab behind the pod and slide it towards you. The mount stays on the dash at your angle. Take the pod in for updates, backups and the summer heat.</p>
+      <ol class="slide">
+        <li><img src="assets/slide-1.svg" alt="Side view: the tab behind the pod pressed down, so the latch lets go" width="281" height="211"><span>Press the tab behind the pod.</span></li>
+        <li><img src="assets/slide-2.svg" alt="Side view: the pod slid off towards the driver, the mount left on the dash" width="281" height="211"><span>Slide the pod towards you.</span></li>
+      </ol>
+      <h3>Or in a gauge pod</h3>
+      <p>Already running gauge pods? OBDbuddy will sit in one like any other gauge, with a slip-on ring to take up the gap. Its back is then out of reach, so you change faces from the phone app, or with a small Bluetooth button remote on the steering wheel.</p>
+    </section>
+  </div>
+</main>
+
+<div class="after">
+  <section aria-labelledby="h-studio">
+    <h2 id="h-studio">Set it up from your browser</h2>
+    <p>Face Studio runs in Chrome or Edge on a computer or an Android phone, and talks to the pod over USB or Bluetooth. No app to install and no account. An iPhone app comes later.</p>
+    <p>It only listens: OBDbuddy reads from the car and never writes to it.</p>
+  </section>
+  <section aria-labelledby="h-status">
+    <h2 id="h-status">Where it’s at</h2>
+    <p>OBDbuddy is in development in Australia. Prototypes come first, then a small first run.</p>
+  </section>
+</div>
+
+<footer>
+  <p>© 2026 OBDbuddy</p>
+</footer>
+
+<script src="assets/face.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

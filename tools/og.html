@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<!-- The link-preview picture, assets/og.png. Open at a 1200 x 630 viewport and take a screenshot. -->
+<title>OBDbuddy share image</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
+<style>
+:root { --paper: #EAE7E1; --ink: #19191B; --text: #2B2A27; --muted: #625E57; --signal-text: #B4470F; }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: var(--paper); }
+body { position: relative; font-family: Barlow, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
+.copy { position: absolute; left: 76px; top: 64px; width: 640px; }
+.mark { display: flex; align-items: center; gap: 12px; font: 600 34px/1 'Barlow Condensed', sans-serif; color: var(--ink); }
+.mark svg { width: 38px; height: 38px; }
+h1 { margin: 40px 0 0; font: 600 100px/0.92 'Barlow Condensed', sans-serif; letter-spacing: -0.012em; color: var(--ink); }
+.sub { margin: 22px 0 0; font-size: 29px; line-height: 1.3; color: var(--muted); }
+.faces { position: absolute; left: 76px; bottom: 58px; display: flex; gap: 22px; align-items: flex-end; }
+.faces figure { margin: 0; text-align: center; }
+.faces .f { width: 104px; height: 104px; border-radius: 50%; background: #2C2C30; padding: 6px; }
+.faces .f svg { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.faces figcaption { margin-top: 8px; font: 600 20px/1 'Barlow Condensed', sans-serif; color: var(--ink); }
+.url { position: absolute; right: 76px; bottom: 60px; font: 600 26px/1 'Barlow Condensed', sans-serif; letter-spacing: 0.01em; color: var(--signal-text); }
+.pod { position: absolute; right: 80px; top: 18px; width: 430px; }
+.pod img { display: block; width: 100%; }
+.pod .face { position: absolute; left: 16.6667%; top: 10.9589%; width: 66.6667%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; }
+.pod .face svg { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div class="copy">
+  <div class="mark"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#19191B"/><path d="M5.3 20.6 A11 11 0 0 1 9.5 5.5" fill="none" stroke="#FF6A1A" stroke-width="2.6" stroke-linecap="round"/><circle cx="11" cy="14" r="3.6" fill="#F2F0EB"/><circle cx="19.5" cy="14" r="3.6" fill="#F2F0EB"/><circle cx="11.6" cy="14.6" r="1.6" fill="#19191B"/><circle cx="20.1" cy="14.6" r="1.6" fill="#19191B"/></svg>OBDbuddy</div>
+  <h1>Real car data,<br>with a face.</h1>
+  <p class="sub">A round dash pod with faces you choose.</p>
+</div>
+<div class="faces">
+  <figure><div class="f" id="f1"></div><figcaption>Cruise</figcaption></figure>
+  <figure><div class="f" id="f2"></div><figcaption>Launch</figcaption></figure>
+  <figure><div class="f" id="f3"></div><figcaption>Tow</figcaption></figure>
+  <figure><div class="f" id="f4"></div><figcaption>Trail</figcaption></figure>
+</div>
+<div class="pod"><img src="../assets/pod-stage.svg" alt=""><div class="face" id="hero"></div></div>
+<div class="url">obdbuddy.app</div>
+<script src="../assets/face.js"></script>
+<script>
+  const sig = { spd: 104, rpm: 1760, ect: 89, atf: 80, boost: 40, egt: 345, volt: 14.0, iat: 24, load: 46, lph: 10.0, fuel: 62, pitch: 4, roll: -3, glat: 0, soot: 54, regen: 0, econ: 9.6, trip: 12 };
+  const put = (id, face, s) => { document.getElementById(id).innerHTML = OBDFace.render(face, Object.assign({}, sig, s || {}), {}, 10, { still: true }); };
+  put('hero', { template: 'buddy', palette: 'ink', slots: ['ect', 'atf'] });
+  put('f1', { template: 'hero', palette: 'ink', slots: ['spd', 'econ'] });
+  put('f2', { template: 'launch', palette: 'ink', shift: 6000, slots: ['rpm', 'spd'] }, { lrs: 1, lt: 6.21, l100: null, rpm: 5650, spd: 83 });
+  put('f3', { template: 'trio', palette: 'ink', slots: ['atf', 'ect', 'boost'] }, { atf: 114, ect: 99, boost: 129, spd: 76 });
+  put('f4', { template: 'tilt', palette: 'sand', slots: ['spd'] }, { pitch: 17, roll: -9, spd: 6 });
+</script>
+</body>
+</html>
