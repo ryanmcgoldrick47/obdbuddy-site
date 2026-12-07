@@ -12,7 +12,7 @@ Live at https://obdbuddy.app
 | `assets/face.js` | Draws the faces as SVG (the pod's face templates, ported), and lists the layouts and values |
 | `assets/drive.js` | The simulated drive, the Launch run and the alert sounds, shared by the page and Face Studio |
 | `assets/site.js` | The page's story: which face shows when, the pod's buttons, the stops and the clip |
-| `studio.html`, `assets/studio.js` | Face Studio: make faces, set alert levels and sounds, add a car's own PIDs, share and publish faces, and send it all to a pod. Not linked from the page yet, and not indexed |
+| `studio.html`, `assets/studio.js` | Face Studio: make faces, set alert levels and sounds, add a car's own PIDs, share and publish faces, and send it all to a pod. Linked from the page's "Set it up from your browser"; not indexed yet (`noindex`, not in the sitemap) |
 | `assets/obdfile.js` | Face files, car profiles, share links and PID formulas: reads and checks them, in the browser and in Node |
 | `assets/podlink.js` | Talks to a pod over USB or Bluetooth, and a simulated pod that answers the same way |
 | `faces/` | The faces that come with the site, as `.obdface` files, and `index.json` for the gallery |
