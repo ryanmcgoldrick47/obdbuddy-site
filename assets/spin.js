@@ -12,7 +12,9 @@
   const still = view.querySelector('img');
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
-  const url = (i) => 'assets/spin/' + String(i).padStart(2, '0') + '.webp';
+  // ?v: the frames' version. Bump it here and on the first frame in index.html with every re-render: the CDN keeps
+  // the old frames for hours. v=2: re-rendered 7 Dec 2026 with the lettering and marks on the back.
+  const url = (i) => 'assets/spin/' + String(i).padStart(2, '0') + '.webp?v=2';
   const frames = new Array(N).fill(null);
   let pos = 0, drawn = -1, anim = 0, started = false, drag = null;
 

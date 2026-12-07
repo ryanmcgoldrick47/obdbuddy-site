@@ -109,10 +109,13 @@ h2 { font-size: clamp(2.3rem, 4.2vw, 3.7rem); line-height: 0.98; letter-spacing:
 .faces .name { font-family: var(--condensed); font-weight: 600; font-size: 1.2rem; line-height: 1; color: var(--ink); }
 .faces .about { font-size: 0.82rem; line-height: 1.3; color: var(--muted); }
 
-/* The faces, rendered on the pod (played by assets/site.js while on screen) */
-.clip { width: 100%; max-width: 480px; margin: 10px 0 0; display: flex; flex-direction: column; gap: 10px; }
-.clip video { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 18px; background: #EFECE6; }
-.clip figcaption { font-size: 0.95rem; line-height: 1.4; color: var(--muted); }
+/* Renders in the story: the faces clip (played by assets/site.js while on screen) and the back */
+.clip, .still { width: 100%; margin: 10px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.clip { max-width: 480px; }
+.still { max-width: 600px; }
+.clip video, .still img { display: block; width: 100%; height: auto; border-radius: 18px; background: #EFECE6; }
+.clip video { aspect-ratio: 4 / 5; }
+.clip figcaption, .still figcaption { font-size: 0.95rem; line-height: 1.4; color: var(--muted); }
 
 .tones { display: flex; flex-wrap: wrap; gap: 10px; }
 .tones button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; cursor: pointer; font-weight: 600; font-size: 1rem; color: var(--ink); }
@@ -269,7 +272,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
       <p>52 mm across, the size of a standard gauge, and 24 mm deep. Nothing on the front but the screen: the buttons, speaker, USB-C socket and the mount’s release tab are all on the back.</p>
       <figure class="spin" id="spin">
         <div class="spin-view">
-          <img src="assets/spin/00.webp" alt="The pod on its mount, seen from the front at an angle, with a USB-C cable plugged into its back" width="960" height="960" loading="lazy" decoding="async">
+          <img src="assets/spin/00.webp?v=2" alt="The pod on its mount, seen from the front at an angle, with a USB-C cable plugged into its back" width="960" height="960" loading="lazy" decoding="async">
         </div>
         <figcaption class="spin-bar" hidden>
           <span>Drag to turn it.</span>
@@ -279,6 +282,10 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
             <button type="button" data-turn="back">Back</button>
           </span>
         </figcaption>
+      </figure>
+      <figure class="still">
+        <img src="assets/back.webp" alt="The back of the pod: three buttons in an arc, the OBDbuddy name, a speaker grille, DESIGNED IN AUSTRALIA around the rim either side of the USB-C socket, the RCM mark and the plastic code PA12, with the orange release key in the mount below" width="1200" height="1200" loading="lazy" decoding="async">
+        <figcaption>The back, rendered from the CAD. The lettering and marks are debossed into the housing.</figcaption>
       </figure>
       <p>To take it inside, press the tab behind the pod and slide it towards you. The mount stays on the dash at your angle. Take the pod in for updates, backups and the summer heat.</p>
       <ol class="slide">
@@ -309,6 +316,6 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
 
 <script src="assets/face.js"></script>
 <script src="assets/site.js?v=20261207c"></script>
-<script src="assets/spin.js?v=20261207b"></script>
+<script src="assets/spin.js?v=20261207c"></script>
 </body>
 </html>

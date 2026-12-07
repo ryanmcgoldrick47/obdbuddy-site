@@ -14,6 +14,7 @@ Live at https://obdbuddy.app
 | `assets/pod-stage.webp`, `assets/pod-glass.webp` | The live pod beside the story: a render of the pod with its screen off, and the glass's reflections (white, mostly see-through) that go over the live face |
 | `assets/faces.mp4`, `assets/faces-poster.webp` | The clip in "Pick a face": eight faces, then a Launch run, rendered from the CAD (720 × 900, no sound). It plays only while it's on screen, and not by itself with reduced motion |
 | `assets/spin.js`, `assets/spin/` | The 360 view in "Parked": 72 rendered frames, 5° apart |
+| `assets/back.webp` | The back close-up in "Parked" |
 | `assets/pod-*.svg`, `assets/slide-*.svg` | Drawings made by `tools/art.js`: the slide-off steps, and the pod in the share image |
 | `assets/og.png` | The link-preview picture, a screenshot of `tools/og.html` |
 | `assets/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Icons |
@@ -37,6 +38,10 @@ Then open http://localhost:8000.
 The renders come from the Blender kit beside the CAD, not from this repo. Its `stage.py` writes the stage pod and its glass at 720 × 876, and the CSS that puts the face on the screen: the `left`, `top`, `width` and `transform` of `.pod > .face` in `index.html`. A new render needs those four values too.
 
 Encode the two PNGs to WebP as they are, without resizing: ffmpeg's scaler leaves alpha at 1/255 in the see-through areas, which shows as a faint box on the page.
+
+The 360 view's frames come from the same kit: its `render.py` renders them at 960 × 960 (`--shot spin --pct 80`), and `spin_post.py` cleans the floor's faint veil off them. Encode those as they are too. When the frames change, bump `?v` in `assets/spin.js` and on the first frame in `index.html`, or the CDN keeps serving the old ones for hours.
+
+`assets/back.webp` is the back close-up render, scaled to 1200 × 1200.
 
 ## Redraw the drawings
 
