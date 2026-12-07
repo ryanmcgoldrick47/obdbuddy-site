@@ -36,8 +36,11 @@
     ink:   { fg: '#F2F0EB', dim: '#8E8B85', faint: '#2B2B2E', acc: '#FF6A1A', warn: '#FFB21E', alarm: '#FF3B30', cold: '#5AA9FF', go: '#3DD68C' },
     sand:  { fg: '#F4E7D4', dim: '#A39580', faint: '#2E2822', acc: '#E9A25F', warn: '#FFC857', alarm: '#FF4D3D', cold: '#86BCE6', go: '#A8D46F' },
     ice:   { fg: '#E9F5FB', dim: '#89A6B2', faint: '#1D272C', acc: '#5FD4F5', warn: '#FFC24A', alarm: '#FF4D5E', cold: '#A4CCFF', go: '#5FE3B4' },
-    night: { fg: '#FF9A80', dim: '#9A4A3A', faint: '#2A1411', acc: '#FF5A3C', warn: '#FFB04A', alarm: '#FF2D2D', cold: '#FF9A80', go: '#FF9A80' }
+    night: { fg: '#FF9A80', dim: '#9A4A3A', faint: '#2A1411', acc: '#FF5A3C', warn: '#FFB04A', alarm: '#FF2D2D', cold: '#FF9A80', go: '#FF9A80' },
+    green: { fg: '#8EF27C', dim: '#4E9A45', faint: '#14261A', acc: '#FF7A2E', warn: '#FFC83D', alarm: '#FF4436', cold: '#6EC3FF', go: '#8EF27C' },   // a classic green-lit dash, with orange needles
+    amber: { fg: '#FFB04A', dim: '#A86C28', faint: '#2C1D0E', acc: '#FF5A28', warn: '#FFE04A', alarm: '#FF3B30', cold: '#8FCBFF', go: '#FFB04A' }
   };
+  const HEX6 = /^#[0-9A-Fa-f]{6}$/;
 
   // The layouts, and what each of their value slots shows (the pod draws pitch and roll on Tilt itself).
   const TPL = {
@@ -290,14 +293,14 @@
       const tf = 'translate(' + cx + ' ' + (cy + 20) + ') rotate(' + f1(rot) + ') scale(1.05)';
       if (kind === 'side') {
         this.P(ctx.back, 'M-62 6 L-62 -14 Q-62 -18 -58 -18 L-46 -19 L-34 -38 Q-32 -41 -27 -41 L28 -41 Q32 -41 35 -37 L46 -21 L58 -17 Q62 -16 62 -11 L62 6 Z', { f: col, tf: tf });
-        this.P(ctx.back, 'M-27 -35 L-3 -35 L-3 -22 L-38 -22 Z M3 -35 L27 -35 L38 -22 L3 -22 Z', { f: '#000000', tf: tf });
-        this.P(ctx.back, this.circ(-37, 8, 12) + ' ' + this.circ(37, 8, 12), { f: '#000000', s: col, w: 4, tf: tf });
+        this.P(ctx.back, 'M-27 -35 L-3 -35 L-3 -22 L-38 -22 Z M3 -35 L27 -35 L38 -22 L3 -22 Z', { f: ctx.bg, tf: tf });
+        this.P(ctx.back, this.circ(-37, 8, 12) + ' ' + this.circ(37, 8, 12), { f: ctx.bg, s: col, w: 4, tf: tf });
       } else {
         this.P(ctx.back, 'M-44 6 L-44 -18 Q-44 -22 -40 -24 L-33 -44 Q-31 -48 -26 -48 L26 -48 Q31 -48 33 -44 L40 -24 Q44 -22 44 -18 L44 6 Z', { f: col, tf: tf });
-        this.P(ctx.back, 'M-26 -42 L26 -42 L31 -28 L-31 -28 Z', { f: '#000000', tf: tf });
-        this.P(ctx.back, this.circ(0, -9, 11), { f: '#000000', tf: tf });
+        this.P(ctx.back, 'M-26 -42 L26 -42 L31 -28 L-31 -28 Z', { f: ctx.bg, tf: tf });
+        this.P(ctx.back, this.circ(0, -9, 11), { f: ctx.bg, tf: tf });
         this.P(ctx.back, this.circ(0, -9, 5), { f: col, tf: tf });
-        this.P(ctx.back, 'M-48 0 h14 v16 h-14 Z M34 0 h14 v16 h-14 Z', { f: '#000000', s: col, w: 4, tf: tf });
+        this.P(ctx.back, 'M-48 0 h14 v16 h-14 Z M34 0 h14 v16 h-14 Z', { f: ctx.bg, s: col, w: 4, tf: tf });
       }
       this.T(ctx.texts, cx, 318, ((x.v || 0) > 0.5 ? '+' : '') + x.txt + '°', { fs: 62, c: col });
       this.T(ctx.texts, cx, 350, x.m.lab, { fs: 17, c: pal.dim, ls: 3, ff: FB });
@@ -335,16 +338,16 @@
         if (x.f > 0.004) this.P(ctx.back, this.arc(70, 150, 150 + 240 * x.f, cx, cy), { s: this.colOf(x.st, pal, pal.acc), w: 7, tf: tf });
         this.P(ctx.back, this.circ(cx, cy, R), { f: pal.fg, tf: tf });
         const pr = mood === 'push' ? 14 : 20, px = cx + lx, py = cy + ly;
-        this.P(ctx.back, this.circ(px, py, pr), { f: '#000000', tf: tf });
+        this.P(ctx.back, this.circ(px, py, pr), { f: ctx.bg, tf: tf });
         this.P(ctx.back, this.circ(px - 7, py - 7, 5), { f: pal.fg, tf: tf });
-        if (lid >= 0.98) this.P(ctx.back, this.circ(cx, cy, R + 1), { f: '#000000', tf: tf });
+        if (lid >= 0.98) this.P(ctx.back, this.circ(cx, cy, R + 1), { f: ctx.bg, tf: tf });
         else if (lid > 0.01) {
           const c = cy - R + 2 * R * lid, hw = Math.sqrt(Math.max(0, R * R - (c - cy) * (c - cy))) + 1;
-          this.P(ctx.back, 'M' + f1(cx - hw) + ' ' + f1(c) + ' A' + (R + 1) + ' ' + (R + 1) + ' 0 ' + (c > cy ? 1 : 0) + ' 1 ' + f1(cx + hw) + ' ' + f1(c) + ' Z', { f: '#000000', tf: tf });
+          this.P(ctx.back, 'M' + f1(cx - hw) + ' ' + f1(c) + ' A' + (R + 1) + ' ' + (R + 1) + ' 0 ' + (c > cy ? 1 : 0) + ' 1 ' + f1(cx + hw) + ' ' + f1(c) + ' Z', { f: ctx.bg, tf: tf });
         }
         if (mood === 'cruise' || mood === 'cook') {
           const c2 = cy + R - 2 * R * 0.22, hw2 = Math.sqrt(R * R - (c2 - cy) * (c2 - cy)) + 1;
-          this.P(ctx.back, 'M' + f1(cx - hw2) + ' ' + f1(c2) + ' A' + (R + 1) + ' ' + (R + 1) + ' 0 0 0 ' + f1(cx + hw2) + ' ' + f1(c2) + ' Z', { f: '#000000', tf: tf });
+          this.P(ctx.back, 'M' + f1(cx - hw2) + ' ' + f1(c2) + ' A' + (R + 1) + ' ' + (R + 1) + ' 0 0 0 ' + f1(cx + hw2) + ' ' + f1(c2) + ' Z', { f: ctx.bg, tf: tf });
         }
       });
       const BR = {
@@ -671,9 +674,19 @@
       return sts.indexOf('alarm') >= 0 ? 'alarm' : sts.indexOf('warn') >= 0 ? 'warn' : '';
     },
 
+    /* A face's colours: its set's, with any of the owner's own colours (face.cols) on top. */
+    palOf(face) {
+      const base = PAL[face.palette] || PAL.ink, own = face.cols;
+      if (!own || typeof own !== 'object') return base;
+      const p = Object.assign({}, base);
+      Object.keys(base).forEach((k) => { if (typeof own[k] === 'string' && HEX6.test(own[k])) p[k] = own[k]; });
+      return p;
+    },
+
     render(face, sig, hist, tick, opts) {
-      const tpl = face.template || 'hero', pal = PAL[face.palette] || PAL.ink;
-      const ctx = { back: [], texts: [], front: [], seq: [], pal: pal, sig: sig || {}, hist: hist || {}, tick: tick || 0, face: face, still: !!(opts && opts.still), tag: !!(opts && opts.tag) };
+      const tpl = face.template || 'hero', pal = this.palOf(face);
+      const bg = HEX6.test(face.bg || '') ? face.bg : '#000';   // the screen behind the face; black unless the owner picks one
+      const ctx = { back: [], texts: [], front: [], seq: [], pal: pal, bg: bg, sig: sig || {}, hist: hist || {}, tick: tick || 0, face: face, still: !!(opts && opts.still), tag: !!(opts && opts.tag) };
       const slots = face.slots || [];
       const sl = (i) => slots[i] || null;
       try {
@@ -681,7 +694,7 @@
         (typeof fn === 'function' ? fn : this.t_hero).call(this, ctx, sl);
         if (ctx.sig.regen && tpl !== 'buddy' && tpl !== 'custom') {
           if (tpl === 'needle' || tpl === 'ball' || tpl === 'dial') this.T(ctx.texts, 233, tpl === 'needle' ? 354 : 386, '● REGEN', { fs: tpl === 'needle' ? 16 : 14, c: pal.acc, ls: 3, ff: FB });
-          else { this.P(ctx.back, 'M197 48 h72 a14 14 0 0 1 0 28 h-72 a14 14 0 0 1 0 -28 Z', { f: '#000000', s: pal.acc, w: 2 }); this.T(ctx.texts, 233, 68, 'REGEN', { fs: 16, c: pal.acc, ls: 3, ff: FB }); }
+          else { this.P(ctx.back, 'M197 48 h72 a14 14 0 0 1 0 28 h-72 a14 14 0 0 1 0 -28 Z', { f: ctx.bg, s: pal.acc, w: 2 }); this.T(ctx.texts, 233, 68, 'REGEN', { fs: 16, c: pal.acc, ls: 3, ff: FB }); }
         }
         const lvl = this.level(face, ctx.sig);
         if (lvl) this.P(ctx.front, this.circ(233, 233, 229), { s: lvl === 'alarm' ? pal.alarm : pal.warn, w: 7, o: lvl === 'alarm' ? 0.55 + 0.45 * Math.sin(ctx.tick * 0.9) : 0.85 });
@@ -693,7 +706,6 @@
       const text = (t) => '<text x="' + f1(t.x) + '" y="' + f1(t.y) + '" text-anchor="' + t.a + '" font-family="' + esc(t.ff) + '" font-size="' + t.fs + '" font-weight="' + t.fw + '"' +
         (t.ls ? ' letter-spacing="' + t.ls + '"' : '') + ' fill="' + t.c + '"' + (t.o !== 1 ? ' opacity="' + t.o + '"' : '') + (t.tf ? ' transform="' + t.tf + '"' : '') + '>' + esc(t.s) + '</text>';
       const seq = ctx.seq.map((it) => (it.g != null ? '<g data-i="' + it.g + '">' : it.ge ? '</g>' : it.d != null ? path(it) : text(it))).join('');
-      const bg = tpl === 'custom' && /^#[0-9A-Fa-f]{6}$/.test(face.bg || '') ? face.bg : '#000';
       return '<svg viewBox="0 0 466 466" aria-hidden="true" focusable="false"><rect width="466" height="466" fill="' + bg + '"/>' +
         ctx.back.map(path).join('') + seq + ctx.texts.map(text).join('') + ctx.front.map(path).join('') + '</svg>';
     },
@@ -715,6 +727,7 @@
     render: F.render.bind(F), level: F.level.bind(F), describe: F.describe.bind(F), stateOf: F.stateOf.bind(F),
     metric: F.def.bind(F),                    // metric(face, id): the value's definition, with the face's own metrics and limits
     format: (m, v) => F.fmt('', m, v, null),  // a value as the pod writes it
+    palette: F.palOf.bind(F),                 // palette(face): the colours a face is drawn in, its own on top of its set's
     cat: CAT, palettes: Object.keys(PAL), colours: PAL, templates: TPL, icons: ICON
   };
 })(window);

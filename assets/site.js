@@ -13,7 +13,15 @@
     { name: 'Boost', template: 'needle', palette: 'ink', slots: ['boost', 'egt'], about: 'A needle for boost' },
     { name: 'Temps', template: 'duo', palette: 'ice', slots: ['ect', 'atf'], about: 'Coolant and gearbox oil' },
     { name: 'Engine', template: 'quad', palette: 'night', slots: ['boost', 'egt', 'volt', 'lph'], about: 'Four values, night colours' },
-    { name: 'DPF', template: 'graph', palette: 'ink', slots: ['egt', 'soot'], about: 'Exhaust temperature, last minute' }
+    { name: 'DPF', template: 'graph', palette: 'ink', slots: ['egt', 'soot'], about: 'Exhaust temperature, last minute' },
+    { name: 'Dash ball', template: 'ball', palette: 'ink', slots: [], about: 'A compass ball floating in a dome' },
+    { name: 'Bearing', template: 'dial', palette: 'green', slots: ['spd', 'ect'], about: 'A compass ring, in classic green' },
+    { name: 'Overland', template: 'custom', palette: 'sand', slots: ['hdg', 'ect', 'atf', 'spd', 'regen'], about: 'Made in the designer, from scratch', els: [
+      { t: 'compass', c: 'dim' }, { t: 'arc', id: 'ect', r: 154, w: 9, a0: 160, sw: 70, tc: 'faint' }, { t: 'arc', id: 'atf', r: 154, w: 9, a0: 20, sw: -70, tc: 'faint' },
+      { t: 'label', id: 'spd', y: 176, fs: 18, ls: 4 }, { t: 'value', id: 'spd', y: 262, fs: 110 }, { t: 'label', id: 'spd', what: 'unit', y: 296, fs: 20, fw: 500, ls: 0 },
+      { t: 'label', id: 'ect', x: 168, y: 340, fs: 13, ls: 2 }, { t: 'value', id: 'ect', x: 168, y: 372, fs: 32, u: true, fit: false },
+      { t: 'label', id: 'atf', x: 298, y: 340, fs: 13, ls: 2 }, { t: 'value', id: 'atf', x: 298, y: 372, fs: 32, u: true, fit: false },
+      { t: 'lamp', id: 'regen', y: 128, r: 7, c: 'acc' }] }
   ];
   const SCENS = {
     cold: { face: 'Mate', start: 0, note: 'A winter morning. Temperatures show blue until they’re warm, and Mate shivers until the coolant passes 50 °C.' },
@@ -24,7 +32,7 @@
     park: { face: 'Mate', start: 0, note: 'Parked with the engine idling. Mate gets sleepy.' }
   };
   const LAUNCH_NOTE = 'A standing start at the drag strip. The shift lights fill with the revs and flash red at the shift point, and the pod times 0–100 km/h and the quarter mile.';
-  const PALS = ['ink', 'sand', 'ice', 'night'];
+  const PALS = ['ink', 'sand', 'ice', 'night', 'green', 'amber'];
   const ALERT_IDS = ['atf', 'ect', 'egt', 'volt'];
 
   // ---------- The drive and the Launch run: the model is shared with Face Studio (assets/drive.js) ----------

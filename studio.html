@@ -7,7 +7,7 @@
 <meta name="description" content="Make faces for the OBDbuddy pod, set alert levels and sounds for your car, add your car's PIDs, and send it all to the pod.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#EAE7E1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="only light">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
 <style>
 :root {
+  color-scheme: only light; /* keeps browsers' forced dark modes (Brave's Night mode, Chrome's auto dark) off the page */
   --paper: #EAE7E1;
   --paper-deep: #DFDBD3;
   --field: #F5F3EF;
@@ -142,6 +143,18 @@ legend { padding: 0; margin-bottom: 12px; font-family: var(--condensed); font-we
 .opt .about { font-size: 0.8rem; line-height: 1.25; color: var(--muted); }
 .pal-row { display: flex; flex-wrap: wrap; gap: 22px; }
 .pal-row .face { width: 60px; }
+/* Your own colours: one picker per colour of the set, and the background */
+.own { margin-top: 8px; display: flex; flex-direction: column; gap: 14px; }
+.own-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px 14px; }
+.oc { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.oc input[type=color] { width: 44px; height: 36px; flex: none; }
+.oc-t { display: flex; flex-direction: column; line-height: 1.2; }
+.oc-n { font-weight: 600; font-size: 0.95rem; color: var(--ink); }
+.oc-h { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.oc.is-own .oc-h { color: var(--signal-text, #B4470F); }
+.own-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 0.92rem; color: var(--muted); }
+.own-state[hidden] { display: none; }
+.own-state .btn { min-height: 38px; padding: 0 14px; font-size: 0.9rem; }
 
 /* Values in the face's slots */
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 18px; }
@@ -298,7 +311,7 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
   .drivebox { padding: 14px 0 4px; }
   .trip button { font-size: 0.72rem; }
   .desk { padding-top: 10px; }
-  .tabs { position: sticky; top: 117px; z-index: 4; background: var(--paper); margin: 0 -20px 22px; padding: 0 12px; }
+  .tabs { position: sticky; top: var(--live-h, 138px); z-index: 4; background: var(--paper); margin: 0 -20px 22px; padding: 0 12px; }   /* right under the pod bar; studio.js keeps --live-h at its height */
   .tabs button { font-size: 1.15rem; padding: 10px 12px 8px; }
   .alert { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pidform .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -368,6 +381,11 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
       <fieldset>
         <legend>Colours</legend>
         <div class="pal-row" id="palRow"></div>
+        <div class="own">
+          <p class="hint">Start from a set, then change any colour. Main is the big numbers, Soft the labels and units, Faint the tracks behind dials, Accent the needles and fills. Warning, Alarm and Cold colour a value by its state, and Good lights the first shift lights.</p>
+          <div class="own-grid" id="ownGrid" role="group" aria-label="The face’s colours"></div>
+          <p class="own-state" hidden><span id="ownState"></span><button type="button" class="btn" id="ownReset"></button></p>
+        </div>
       </fieldset>
       <fieldset id="designBox" hidden>
         <legend>Design</legend>
@@ -568,10 +586,10 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
   </div>
 </main>
 
-<script src="assets/face.js?v=20261208"></script>
-<script src="assets/drive.js?v=20261208"></script>
-<script src="assets/obdfile.js?v=20261208"></script>
+<script src="assets/face.js?v=20261208b"></script>
+<script src="assets/drive.js?v=20261208b"></script>
+<script src="assets/obdfile.js?v=20261208b"></script>
 <script src="assets/podlink.js?v=20261208"></script>
-<script src="assets/studio.js?v=20261208"></script>
+<script src="assets/studio.js?v=20261208b"></script>
 </body>
 </html>

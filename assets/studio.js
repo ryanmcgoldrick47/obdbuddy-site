@@ -24,7 +24,8 @@
   const NEW_ALERT = { on: true, warn: 'chime', alarm: 'beeps', takeover: true };
   const NEW_PROFILE = { name: 'My car', car: '', pids: [], limits: {},
     alerts: { atf: Object.assign({}, NEW_ALERT, { alarm: 'airhorn' }), ect: Object.assign({}, NEW_ALERT), egt: Object.assign({}, NEW_ALERT), volt: Object.assign({}, NEW_ALERT, { takeover: false }) } };
-  const PAL_NAMES = { ink: 'Ink', sand: 'Sand', ice: 'Ice', night: 'Night' };
+  const PAL_NAMES = { ink: 'Ink', sand: 'Sand', ice: 'Ice', night: 'Night', green: 'Green', amber: 'Amber' };
+  const OWN = [['fg', 'Main'], ['dim', 'Soft'], ['faint', 'Faint'], ['acc', 'Accent'], ['warn', 'Warning'], ['alarm', 'Alarm'], ['cold', 'Cold'], ['go', 'Good'], ['bg', 'Background']];
 
   // ---------- Small helpers ----------
   function h(tag, attrs, kids) {
@@ -309,7 +310,7 @@
       const t = TPL[id], fc = h('span', { class: 'face', 'aria-hidden': 'true' });
       const inp = h('input', { type: 'radio', name: 'tpl', value: id, checked: face.template === id, onchange: () => setTemplate(id) });
       g.append(h('label', { class: 'opt' }, [inp, fc, h('span', { class: 'name', text: t.name }), h('span', { class: 'about', text: t.about })]));
-      thumb(fc, id === 'custom' ? customPreview() : { name: t.name, template: id, palette: face.palette, slots: DEFAULT_SLOTS[id], shift: 6000 });
+      thumb(fc, id === 'custom' ? customPreview() : { name: t.name, template: id, palette: face.palette, cols: face.cols, bg: face.bg, slots: DEFAULT_SLOTS[id], shift: 6000 });
     });
   }
   function buildPalettes() {
@@ -317,15 +318,78 @@
     g.textContent = '';
     FACE.palettes.forEach((p) => {
       const fc = h('span', { class: 'face', 'aria-hidden': 'true' });
-      const inp = h('input', { type: 'radio', name: 'pal', value: p, checked: face.palette === p, onchange: () => { face.palette = p; changed(); buildLayouts(); renderMine(); } });
+      const inp = h('input', { type: 'radio', name: 'pal', value: p, checked: face.palette === p, onchange: () => pickSet(p) });
       g.append(h('label', { class: 'opt' }, [inp, fc, h('span', { class: 'name', text: PAL_NAMES[p] || p })]));
-      thumb(fc, Object.assign({}, face, { palette: p }));
+      thumb(fc, Object.assign({}, face, { palette: p, cols: undefined }));   // each set as it comes, on your background
     });
+    if (!$('ownGrid').children.length) buildOwn(); else paintOwn();
+  }
+  // A set replaces your own colours (the background stays yours); Undo brings them back
+  function pickSet(p) {
+    const was = { palette: face.palette, cols: face.cols };
+    face.palette = p;
+    delete face.cols;
+    changed(); buildLayouts(); renderMine();
+    if (was.cols) say('Now in ' + (PAL_NAMES[p] || p) + '’s colours, without your own.', '', { label: 'Undo', fn: () => { face.palette = was.palette; face.cols = was.cols; changed(); buildLayouts(); buildPalettes(); } });
+  }
+
+  // ---------- Face: your own colours ----------
+  function buildOwn() {
+    const g = $('ownGrid');
+    g.textContent = '';
+    OWN.forEach(([k, name]) => {
+      const inp = h('input', { type: 'color', id: 'own-' + k, 'aria-describedby': 'ownHex-' + k,
+        oninput: (e) => setOwn(k, e.target.value, true), onchange: (e) => setOwn(k, e.target.value) });
+      g.append(h('label', { class: 'oc', id: 'oc-' + k }, [inp, h('span', { class: 'oc-t' }, [h('span', { class: 'oc-n', text: name }), h('span', { class: 'oc-h', id: 'ownHex-' + k })])]));
+    });
+    $('ownReset').addEventListener('click', () => {
+      const was = face.cols;
+      if (!was) return;
+      delete face.cols;
+      changed(); buildLayouts(); buildPalettes();
+      say('Back to ' + (PAL_NAMES[face.palette] || face.palette) + '’s colours.', '', { label: 'Undo', fn: () => { face.cols = was; changed(); buildLayouts(); buildPalettes(); } });
+    });
+    paintOwn();
+  }
+  // Show the colours the face is drawn in; leave alone a picker that's open
+  function paintOwn() {
+    if (!$('ownGrid').children.length) return;
+    const pal = FACE.palette(face), setName = PAL_NAMES[face.palette] || face.palette;
+    let n = 0;
+    OWN.forEach(([k, name]) => {
+      const v = (k === 'bg' ? face.bg || '#000000' : pal[k]).toUpperCase();
+      const own = k === 'bg' ? false : !!(face.cols && face.cols[k]);
+      if (own) n++;
+      const inp = $('own-' + k);
+      if (document.activeElement !== inp && inp.value.toUpperCase() !== v) inp.value = v.toLowerCase();
+      $('ownHex-' + k).textContent = v + (own ? ', yours' : '');
+      $('oc-' + k).classList.toggle('is-own', own || (k === 'bg' && !!face.bg));
+      inp.setAttribute('aria-label', name);
+    });
+    const st = document.querySelector('.own-state');
+    st.hidden = !n;
+    $('ownState').textContent = setName + '’s colours, with ' + n + ' of your own.';
+    $('ownReset').textContent = 'Use ' + setName + '’s colours';
+  }
+  let ownT = 0;
+  function setOwn(k, v, live) {
+    v = String(v).toUpperCase();
+    if (!/^#[0-9A-F]{6}$/.test(v)) return;
+    if (k === 'bg') { if (v === '#000000') delete face.bg; else face.bg = v; }
+    else {
+      const set = FACE.colours[face.palette] || FACE.colours.ink, cols = Object.assign({}, face.cols);
+      if (v === set[k].toUpperCase()) delete cols[k]; else cols[k] = v;
+      if (Object.keys(cols).length) face.cols = cols; else delete face.cols;
+    }
+    paintOwn();
+    clearTimeout(ownT);
+    if (live) { tickOnce(true); ownT = setTimeout(() => changed(), 500); return; }   // while a picker is open, just redraw
+    changed(); buildLayouts(); buildPalettes();
   }
   function setTemplate(id) {
     if (id === 'custom') {                                    // your earlier design if there is one, else this face as parts
       const c = face.els && face.els.length ? { els: face.els, bg: face.bg } : toCustom(face);
-      face = F.cleanFace(Object.assign({}, face, { template: 'custom', els: c.els, bg: c.bg }));
+      face = F.cleanFace(Object.assign({}, face, { template: 'custom', els: c.els, bg: c.bg || face.bg }));
       resetDesign();
       changed(true);
       buildPalettes();
@@ -391,6 +455,7 @@
   function changed(layout) {
     saveFace();
     if (layout) { buildLayouts(); buildSlots(); } else if (isCustom()) designSide();
+    paintOwn();
     buildPins();
     markStop();
     tickOnce(true);
@@ -1464,6 +1529,9 @@
   } catch (e) { setTimeout(() => say(e.message, 'bad'), 0); }
   $('fName').value = face.name;
   buildLayouts(); buildPalettes(); buildSlots(); renderMine(); renderSounds(); renderCar(); renderAlerts(); buildPins(); markStop();
+  // On phones the tabs stick right under the pod bar, whatever height its note gives it
+  const liveBar = document.querySelector('.live');
+  if (liveBar && window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--live-h', liveBar.offsetHeight + 'px')).observe(liveBar);
   for (let i = 0; i < 6; i++) drive = D.advance(drive);
   tickOnce(true);
   setInterval(() => { if (!document.hidden) tickOnce(); }, 250);

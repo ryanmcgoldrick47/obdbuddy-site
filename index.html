@@ -7,7 +7,7 @@
 <meta name="description" content="A small round pod for your dash. It reads your car through the OBD port and shows speed, temperatures, boost, gearbox oil and DPF as faces you choose, with the slope and heading from its own sensors.">
 <link rel="canonical" href="https://obdbuddy.app/">
 <meta name="theme-color" content="#EAE7E1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="only light">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="OBDbuddy">
 <meta property="og:title" content="OBDbuddy: real car data, with a face">
@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
 <style>
 :root {
+  color-scheme: only light; /* keeps browsers' forced dark modes (Brave's Night mode, Chrome's auto dark) off the page */
   --paper: #EAE7E1;
   --paper-deep: #DFDBD3;
   --ink: #19191B;
@@ -151,13 +152,14 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
 @media (max-width: 900px) {
   .top { padding: 0 20px; height: 64px; }
   .drive { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "story"; padding: 0 20px; }
-  .stage { z-index: 5; height: auto; min-height: 0; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 10px 0 12px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+  /* The bar: the pod on the left; its name and note, then its three buttons in a row, beside it */
+  .stage { z-index: 5; height: auto; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "pod now" "pod hw"; align-items: center; column-gap: 16px; row-gap: 8px; padding: 10px 0 12px; background: var(--paper); border-bottom: 1px solid var(--rule); }
   .stage::before { content: ""; position: absolute; top: 0; bottom: 1px; left: -20px; right: -20px; z-index: -1; background: var(--paper); } /* covers the page margins too, so nothing scrolling under the bar shows beside it */
-  .pod { width: 104px; flex: none; }
-  .now { text-align: left; min-height: 0; flex: 1; }
+  .pod { grid-area: pod; width: 92px; }
+  .now { grid-area: now; align-self: end; text-align: left; min-height: 0; max-width: none; }
   .now-face { font-size: 1.3rem; }
-  .now-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.85rem; }
-  .hw { flex-direction: column; gap: 8px; }
+  .now-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.85rem; line-height: 1.4; }
+  .hw { grid-area: hw; align-self: start; gap: 10px; }
   .hw button { width: 40px; height: 40px; }
   .hw button.enter { width: 44px; height: 44px; }
   .hw svg { width: 16px; height: 16px; }
@@ -227,7 +229,8 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
     <section class="chapter" id="hwy" data-scen="hwy" aria-labelledby="h-hwy">
       <p class="when"><b>6:40</b> Highway</p>
       <h2 id="h-hwy">Pick a face, or make your own</h2>
-      <p>Start with nine layouts: one big number, two or three dials, four values, a needle, a graph, the slope, Mate, and Launch. Choose the values, colours and alert levels in Face Studio, and the pod shows them.</p>
+      <p>Start from a layout: one big number, two or three dials, four values, a needle, a graph, the slope, a compass, Mate or Launch. Or start from a blank face in Face Studio and place every number, dial, needle, light and line yourself, in your own colours.</p>
+      <p>Choose the values and alert levels, and the pod shows them.</p>
       <p>Launch fills its shift lights as the revs climb and flashes them red at your shift point. It times 0–100 km/h and the quarter mile from a standing start, for track days and the drag strip.</p>
       <p>A face is a small file, so you can share one like a watch face and load faces other owners have made for the same car.</p>
       <ul class="faces" id="faceList" aria-label="Faces to try on the pod"></ul>
@@ -264,7 +267,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
     <section class="chapter" id="crawl" data-scen="crawl" aria-labelledby="h-crawl">
       <p class="when"><b>8:30</b> Low range</p>
       <h2 id="h-crawl">It feels the slope</h2>
-      <p>The pod has its own motion sensor and compass. Trail shows pitch and roll on a rocky climb; other faces can show cornering g or your heading.</p>
+      <p>The pod has its own motion sensor and compass. Trail shows pitch and roll on a rocky climb. The compass faces show your heading, as a ball floating in a dome or a ring that turns as you do, and other faces can show cornering g.</p>
       <p>Faces that need your position or altitude borrow them from your phone over Bluetooth. The pod asks you to connect the phone when a face needs it.</p>
     </section>
 
@@ -303,9 +306,9 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
 <div class="after">
   <section aria-labelledby="h-studio">
     <h2 id="h-studio">Set it up from your browser</h2>
-    <p>Face Studio runs in Chrome or Edge on a computer or an Android phone, and talks to the pod over USB or Bluetooth. No app to install and no account. An iPhone app comes later.</p>
+    <p>Face Studio works in any browser, on iPhone and iPad too. Design faces, try them on a simulated drive and share them. Nothing to install, and no account.</p>
+    <p>To send faces to your pod, use Chrome or Edge on a computer or an Android phone, over USB or Bluetooth. Browsers on iPhone and iPad can’t connect to Bluetooth or USB devices, so an iPhone app will do that part later.</p>
     <p>It only listens: OBDbuddy reads from the car and never writes to it.</p>
-    <p>No pod yet? Face Studio plays your faces on a simulated drive, and sends them to a simulated pod.</p>
     <a class="go" href="studio.html">Open Face Studio</a>
   </section>
   <section aria-labelledby="h-status">
@@ -318,9 +321,10 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
   <p>© 2026 OBDbuddy</p>
 </footer>
 
-<script src="assets/face.js?v=20261208"></script>
-<script src="assets/drive.js?v=20261208"></script>
-<script src="assets/site.js?v=20261208"></script>
+<script src="assets/obdfile.js?v=20261208b"></script>
+<script src="assets/face.js?v=20261208b"></script>
+<script src="assets/drive.js?v=20261208b"></script>
+<script src="assets/site.js?v=20261208b"></script>
 <script src="assets/spin.js?v=20261207c"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
   'use strict';
 
   const TEMPLATES = ['hero', 'duo', 'trio', 'quad', 'needle', 'graph', 'tilt', 'ball', 'dial', 'buddy', 'launch', 'custom'];
-  const PALETTES = ['ink', 'sand', 'ice', 'night'];
+  const PALETTES = ['ink', 'sand', 'ice', 'night', 'green', 'amber'];
   const VERSION = 1;
   const ID = /^[a-z][a-z0-9_]{0,15}$/;           // value ids: the catalogue's (spd, ect...) or a profile's own (x_...)
   const CUSTOM = /^x_[a-z0-9_]{1,14}$/;          // a profile's own values always start with x_
@@ -99,9 +99,14 @@
       f.shift = clampInt(o.shift, 2000, 12000, 6000);
       f.lightsFrom = clampInt(o.lightsFrom, 1000, f.shift - 200, Math.round(f.shift * 0.55));
     }
+    if (o.cols && typeof o.cols === 'object') {            // the owner's own colours, on top of the set's: any of COLOURS, as #RRGGBB
+      const c = {};
+      COLOURS.forEach((k) => { const v = o.cols[k]; if (typeof v === 'string' && HEXCOL.test(v)) c[k] = v.toUpperCase(); });
+      if (Object.keys(c).length) f.cols = c;
+    }
+    if (typeof o.bg === 'string' && HEXCOL.test(o.bg) && o.bg.toUpperCase() !== '#000000') f.bg = o.bg.toUpperCase();   // the screen's background, black if not set
     if (template === 'custom') {                         // the values it shows are the ones its elements use
       f.els = (Array.isArray(o.els) ? o.els : []).slice(0, MAX_ELS).map(cleanEl).filter(Boolean);
-      if (typeof o.bg === 'string' && HEXCOL.test(o.bg) && o.bg.toUpperCase() !== '#000000') f.bg = o.bg.toUpperCase();
       f.slots = f.els.map((e) => (e.t === 'compass' ? 'hdg' : e.id)).filter((id, i, a) => id && a.indexOf(id) === i).slice(0, 16);   // a compass shows the heading
     }
     if (o.metrics && typeof o.metrics === 'object') {      // display definitions for a profile's own values it shows

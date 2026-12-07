@@ -86,12 +86,12 @@
       "face": {
         "name": "Bearing",
         "template": "dial",
-        "palette": "ink",
+        "palette": "green",
         "slots": [
           "spd",
           "ect"
         ],
-        "about": "A compass ring, with speed and coolant inside",
+        "about": "A compass ring in classic green, with speed and coolant inside",
         "author": "OBDbuddy"
       }
     },
