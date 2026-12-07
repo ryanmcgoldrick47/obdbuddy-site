@@ -11,7 +11,10 @@ Live at https://obdbuddy.app
 | `index.html` | The page, with its styles inline |
 | `assets/face.js` | Draws the faces as SVG (the pod's face templates, ported) |
 | `assets/site.js` | The simulated drive the page follows, the Launch run, the pod's buttons and the alert sounds |
-| `assets/pod-*.svg`, `assets/slide-*.svg` | Pod drawings, made by `tools/art.js` |
+| `assets/pod-stage.webp`, `assets/pod-glass.webp` | The live pod beside the story: a render of the pod with its screen off, and the glass's reflections (white, mostly see-through) that go over the live face |
+| `assets/faces.mp4`, `assets/faces-poster.webp` | The clip in "Pick a face": eight faces, then a Launch run, rendered from the CAD (720 × 900, no sound). It plays only while it's on screen, and not by itself with reduced motion |
+| `assets/spin.js`, `assets/spin/` | The 360 view in "Parked": 72 rendered frames, 5° apart |
+| `assets/pod-*.svg`, `assets/slide-*.svg` | Drawings made by `tools/art.js`: the slide-off steps, and the pod in the share image |
 | `assets/og.png` | The link-preview picture, a screenshot of `tools/og.html` |
 | `assets/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Icons |
 | `404.html`, `robots.txt`, `sitemap.xml` | The usual extras |
@@ -29,7 +32,13 @@ python -m http.server 8000
 
 Then open http://localhost:8000.
 
-## Redraw the pod pictures
+## The rendered pod
+
+The renders come from the Blender kit beside the CAD, not from this repo. Its `stage.py` writes the stage pod and its glass at 720 × 876, and the CSS that puts the face on the screen: the `left`, `top`, `width` and `transform` of `.pod > .face` in `index.html`. A new render needs those four values too.
+
+Encode the two PNGs to WebP as they are, without resizing: ffmpeg's scaler leaves alpha at 1/255 in the see-through areas, which shows as a faint box on the page.
+
+## Redraw the drawings
 
 ```
 node tools/art.js

@@ -59,12 +59,14 @@ button { font: inherit; color: inherit; }
 .story { grid-area: story; }
 .stage { grid-area: stage; position: sticky; top: 0; align-self: start; height: 100vh; min-height: 620px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
 
-/* The pod */
+/* The pod: a render with its screen off, the live face on the screen, then the glass's reflections on top.
+   The face's place and its matrix (the screen seen a little from the right and above) come from the render. */
 .pod { position: relative; width: min(100%, 360px, calc((100vh - 390px) * 240 / 292)); aspect-ratio: 240 / 292; }
 .pod > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pod > .glass { pointer-events: none; }
 .face { position: absolute; border-radius: 50%; overflow: hidden; background: #000; aspect-ratio: 1; }
 .face svg { display: block; width: 100%; height: 100%; }
-.pod > .face { left: 16.6667%; top: 10.9589%; width: 66.6667%; }
+.pod > .face { left: 15.3431%; top: 10.0329%; width: 63.7872%; transform: matrix(0.99409, 0.01698, 0.00056, 1.00576, 0, 0); }
 
 .now { text-align: center; min-height: 4.6em; max-width: 30rem; }
 .now-face { font-family: var(--condensed); font-weight: 600; font-size: 1.6rem; line-height: 1.1; color: var(--ink); }
@@ -107,6 +109,11 @@ h2 { font-size: clamp(2.3rem, 4.2vw, 3.7rem); line-height: 0.98; letter-spacing:
 .faces .name { font-family: var(--condensed); font-weight: 600; font-size: 1.2rem; line-height: 1; color: var(--ink); }
 .faces .about { font-size: 0.82rem; line-height: 1.3; color: var(--muted); }
 
+/* The faces, rendered on the pod (played by assets/site.js while on screen) */
+.clip { width: 100%; max-width: 480px; margin: 10px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.clip video { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 18px; background: #EFECE6; }
+.clip figcaption { font-size: 0.95rem; line-height: 1.4; color: var(--muted); }
+
 .tones { display: flex; flex-wrap: wrap; gap: 10px; }
 .tones button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; cursor: pointer; font-weight: 600; font-size: 1rem; color: var(--ink); }
 .tones button svg { width: 20px; height: 20px; }
@@ -140,6 +147,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
   .top { padding: 0 20px; height: 64px; }
   .drive { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "story"; padding: 0 20px; }
   .stage { z-index: 5; height: auto; min-height: 0; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 10px 0 12px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+  .stage::before { content: ""; position: absolute; top: 0; bottom: 1px; left: -20px; right: -20px; z-index: -1; background: var(--paper); } /* covers the page margins too, so nothing scrolling under the bar shows beside it */
   .pod { width: 104px; flex: none; }
   .now { text-align: left; min-height: 0; flex: 1; }
   .now-face { font-size: 1.3rem; }
@@ -179,8 +187,9 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
 <main class="drive">
   <aside class="stage" aria-label="The pod, live">
     <div class="pod">
-      <img src="assets/pod-stage.svg" alt="" width="240" height="292">
+      <img src="assets/pod-stage.webp" alt="" width="720" height="876" fetchpriority="high">
       <div class="face" id="stageFace" role="img" aria-label="Pod face"></div>
+      <img class="glass" src="assets/pod-glass.webp" alt="" width="720" height="876">
     </div>
     <div class="now" aria-live="off">
       <p class="now-face" id="nowFace">Mate</p>
@@ -217,6 +226,10 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
       <p>Launch fills its shift lights as the revs climb and flashes them red at your shift point. It times 0–100 km/h and the quarter mile from a standing start, for track days and the drag strip.</p>
       <p>A face is a small file, so you can share one like a watch face and load faces other owners have made for the same car.</p>
       <ul class="faces" id="faceList" aria-label="Faces to try on the pod"></ul>
+      <figure class="clip">
+        <video src="assets/faces.mp4" poster="assets/faces-poster.webp" width="720" height="900" muted loop playsinline preload="none" aria-label="The pod on its mount showing its faces one after another: speed, a boost needle, gearbox oil, two dials, four values, pitch and roll, a DPF graph and Mate, then a Launch run from 0 to 100 km/h"></video>
+        <figcaption>The nine faces, ending with a Launch run, rendered from the pod’s CAD.</figcaption>
+      </figure>
     </section>
 
     <section class="chapter" id="tow" data-scen="tow" aria-labelledby="h-tow">
@@ -295,7 +308,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 48px; display: fl
 </footer>
 
 <script src="assets/face.js"></script>
-<script src="assets/site.js?v=20261207"></script>
+<script src="assets/site.js?v=20261207c"></script>
 <script src="assets/spin.js?v=20261207b"></script>
 </body>
 </html>
