@@ -183,6 +183,15 @@ legend { padding: 0; margin-bottom: 12px; font-family: var(--condensed); font-we
 /* Publish form */
 .pub { display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 16px; background: var(--paper-deep); }
 
+/* The gallery: faces from owners, yours, and ours */
+.gal-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 18px; }
+#galMore { align-self: flex-start; }
+.card .like { display: inline-flex; align-items: center; gap: 6px; }
+.card .like svg { width: 16px; height: 16px; }
+.card .like[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.card .report { border-color: transparent; color: var(--muted); text-decoration: underline; padding: 0 8px; }
+.card .state { font-size: 0.78rem; color: var(--signal-text, #B4470F); }
+
 /* Alerts */
 .alerts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .alert { padding: 16px 18px; border-radius: 16px; background: var(--field); border: 1px solid #E2DED6; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; align-items: end; }
@@ -329,7 +338,7 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
     OBDbuddy
   </a>
   <h1>Face Studio</h1>
-  <p class="proto">An early version. The pod here is simulated until yours arrives, and published faces stay in this browser.</p>
+  <p class="proto">An early version. The pod here is simulated until yours arrives.</p>
 </header>
 
 <main class="studio">
@@ -443,9 +452,10 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
         <div class="row">
           <label class="field grow"><span>Your name, as others see it (optional)</span><input type="text" id="pubBy" maxlength="32" autocomplete="nickname"></label>
           <label class="field grow"><span>What it’s for (optional)</span><input type="text" id="pubAbout" maxlength="80"></label>
+          <label class="vh" aria-hidden="true">Leave this empty<input type="text" id="pubWebsite" tabindex="-1" autocomplete="off"></label>
         </div>
-        <p class="hint">Faces carry their layout, colours and values only. Your alert levels, sounds and car profile stay with you.</p>
-        <div class="actions"><button type="submit" class="btn primary">Publish</button><button type="button" class="btn quiet-btn" id="pubCancel">Cancel</button></div>
+        <p class="hint">Everyone can see the faces in the gallery. A face carries its layout, colours and values only: your alert levels, sounds and car profile stay with you. To take it down later, use the Gallery tab in this browser.</p>
+        <div class="actions"><button type="submit" class="btn primary" id="pubGo">Publish</button><button type="button" class="btn quiet-btn" id="pubCancel">Cancel</button></div>
       </form>
       <h2>Your faces</h2>
       <ul class="cards" id="mine"></ul>
@@ -543,13 +553,22 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
 
     <!-- Gallery -->
     <section class="panel" id="p-gallery" role="tabpanel" aria-labelledby="t-gallery" hidden>
-      <p class="lede">Faces to start from. Open one to change it and save it as yours.</p>
+      <p class="lede">Faces from other owners and from us. Open one to change it and save it as yours.</p>
       <div class="chips" id="galFilter" role="group" aria-label="Show layouts"></div>
+      <div class="gal-head">
+        <h2>From owners</h2>
+        <div class="chips" id="galSort" role="group" aria-label="Order">
+          <button type="button" data-sort="new" aria-pressed="true">Newest</button>
+          <button type="button" data-sort="popular" aria-pressed="false">Most liked</button>
+        </div>
+      </div>
+      <ul class="cards" id="galShared"></ul>
+      <p class="empty" id="galSharedNote" role="status"></p>
+      <button type="button" class="btn" id="galMore" hidden>Show more</button>
+      <h2 id="galMineHead" hidden>Yours</h2>
+      <ul class="cards" id="galMine" hidden></ul>
       <h2>From OBDbuddy</h2>
       <ul class="cards" id="galBuilt"></ul>
-      <h2>Published from this browser</h2>
-      <ul class="cards" id="galLocal"></ul>
-      <p class="empty" id="galLocalEmpty">Faces you publish show here. The shared gallery, with faces from other owners, comes with the pod.</p>
     </section>
 
     <!-- Pod -->
@@ -590,6 +609,6 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
 <script src="assets/drive.js?v=20261208b"></script>
 <script src="assets/obdfile.js?v=20261208b"></script>
 <script src="assets/podlink.js?v=20261208"></script>
-<script src="assets/studio.js?v=20261208b"></script>
+<script src="assets/studio.js?v=20261208c"></script>
 </body>
 </html>
