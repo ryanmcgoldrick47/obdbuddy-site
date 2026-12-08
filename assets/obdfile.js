@@ -17,28 +17,41 @@
   // Files keep only what differs from the default. The renderer (face.js) reads the defaults from here.
   const COLOURS = ['fg', 'dim', 'faint', 'acc', 'warn', 'alarm', 'cold', 'go'];
   const ICONS = ['temp', 'fuel', 'battery', 'drop', 'turbo', 'engine', 'warn', 'speed', 'mountain', 'clock', 'bolt', 'fan', 'flag', 'gear', 'leaf', 'snow', 'car'];
-  const MAX_ELS = 48;
-  const XY = ['n', -100, 566, 233], OP = ['n', 0.05, 1, 1], ROT = ['n', -180, 180, 0], ANG = (d) => ['n', -360, 360, d];
+  const MAX_ELS = 64;
+  const XY = ['n', -100, 566, 233], OP = ['n', 0.05, 1, 1], ROT = ['n', -180, 180, 0], ANG = (d) => ['n', -360, 360, d], SCALE = ['n', 0.3, 2.5, 1];
   const WEIGHT = ['e', [300, 400, 500, 600, 700, 800], 600], ALIGN = ['e', ['middle', 'start', 'end'], 'middle'], CAP = ['e', ['round', 'butt'], 'round'];
   const EL = {
-    value:  { id: ['id'], x: XY, y: ['n', -100, 566, 260], fs: ['n', 10, 240, 96], fw: WEIGHT, ff: ['e', ['c', 'b'], 'c'], a: ALIGN, u: ['b', false], fit: ['b', true], ls: ['n', 0, 20, 0], c: ['c', 'fg'], al: ['b', true], rot: ROT, o: OP },
-    label:  { id: ['id'], what: ['e', ['lab', 'unit', 'name', 'min', 'max'], 'lab'], x: XY, y: ['n', -100, 566, 160], fs: ['n', 8, 160, 20], fw: WEIGHT, ff: ['e', ['c', 'b'], 'b'], a: ALIGN, ls: ['n', 0, 20, 3], c: ['c', 'dim'], rot: ROT, o: OP },
+    value:  { id: ['id'], x: XY, y: ['n', -100, 566, 260], fs: ['n', 10, 240, 96], fw: WEIGHT, ff: ['e', ['c', 'b'], 'c'], a: ALIGN, u: ['b', false], fit: ['b', true], ls: ['n', 0, 20, 0], c: ['c', 'fg'], al: ['b', true], rot: ROT, o: OP,
+              deg: ['b', false], pre: ['b', false], hd: ['e', ['no', 'deg', 'card', 'both'], 'no'] },
+    label:  { id: ['id'], what: ['e', ['lab', 'unit', 'name', 'min', 'max', 'ku'], 'lab'], x: XY, y: ['n', -100, 566, 160], fs: ['n', 8, 160, 20], fw: WEIGHT, ff: ['e', ['c', 'b'], 'b'], a: ALIGN, ls: ['n', 0, 20, 3], c: ['c', 'dim'], rot: ROT, o: OP },
     text:   { s: ['s', 32, 'TEXT'], x: XY, y: XY, fs: ['n', 8, 240, 24], fw: WEIGHT, ff: ['e', ['c', 'b'], 'b'], a: ALIGN, ls: ['n', 0, 20, 2], c: ['c', 'fg'], rot: ROT, o: OP },
-    arc:    { id: ['id'], x: XY, y: XY, r: ['n', 6, 240, 206], w: ['n', 1, 80, 16], a0: ANG(135), sw: ANG(270), tr: ['b', true], z: ['b', true], v: ['b', true], cap: CAP, c: ['c', 'acc'], tc: ['c', 'faint'], al: ['b', true], o: OP },
-    bar:    { id: ['id'], x: XY, y: ['n', -100, 566, 380], l: ['n', 8, 466, 200], w: ['n', 1, 80, 14], rot: ROT, tr: ['b', true], z: ['b', true], cap: CAP, c: ['c', 'acc'], tc: ['c', 'faint'], al: ['b', true], o: OP },
+    arc:    { id: ['id'], x: XY, y: XY, r: ['n', 6, 240, 206], w: ['n', 1, 80, 16], a0: ANG(135), sw: ANG(270), tr: ['b', true], z: ['b', true], v: ['b', true], cap: CAP, c: ['c', 'acc'], tc: ['c', 'faint'], al: ['b', true], o: OP,
+              seg: ['n', 0, 60, 0], gap: ['n', 0, 30, 3] },
+    bar:    { id: ['id'], x: XY, y: ['n', -100, 566, 380], l: ['n', 8, 466, 200], w: ['n', 1, 80, 14], rot: ROT, tr: ['b', true], z: ['b', true], cap: CAP, c: ['c', 'acc'], tc: ['c', 'faint'], al: ['b', true], o: OP,
+              seg: ['n', 0, 60, 0], gap: ['n', 0, 40, 4] },
     needle: { id: ['id'], x: XY, y: XY, r: ['n', 8, 240, 190], a0: ANG(150), sw: ANG(240), w: ['n', 1, 24, 7], tail: ['n', 0, 120, 34], hub: ['n', 0, 60, 20], c: ['c', 'acc'], al: ['b', true], o: OP },
     ticks:  { id: ['ido'], auto: ['b', false], nums: ['b', false], x: XY, y: XY, r: ['n', 6, 240, 212], l: ['n', 1, 120, 14], n: ['n', 1, 120, 24], maj: ['n', 0, 60, 4], ml: ['n', 1, 160, 30],
               a0: ANG(150), sw: ANG(240), w: ['n', 0.5, 20, 3], mw: ['n', 0.5, 20, 5], nfs: ['n', 8, 80, 26], nr: ['n', 0, 240, 154], c: ['c', 'dim'], mc: ['c', 'fg'], o: OP },
-    graph:  { id: ['id'], x: XY, y: ['n', -100, 566, 300], wd: ['n', 20, 466, 326], ht: ['n', 10, 400, 88], lw: ['n', 1, 16, 4], fill: ['b', true], grid: ['b', true], c: ['c', 'acc'], al: ['b', true], o: OP },
+    graph:  { id: ['id'], x: XY, y: ['n', -100, 566, 300], wd: ['n', 20, 466, 326], ht: ['n', 10, 400, 88], lw: ['n', 1, 16, 4], fill: ['b', true], grid: ['b', true], lims: ['b', false], c: ['c', 'acc'], al: ['b', true], o: OP },
     lamp:   { id: ['id'], x: XY, y: ['n', -100, 566, 100], r: ['n', 3, 120, 16], ic: ['e', ['none'].concat(ICONS), 'none'], c: ['c', 'go'], off: ['c', 'faint'], o: OP },
     icon:   { ic: ['e', ICONS, 'temp'], id: ['ido'], x: XY, y: XY, s: ['n', 8, 240, 48], c: ['c', 'dim'], al: ['b', true], rot: ROT, o: OP },
     circle: { x: XY, y: XY, r: ['n', 1, 240, 40], w: ['n', 0, 80, 0], c: ['c', 'faint'], o: OP },
     rect:   { x: XY, y: XY, wd: ['n', 1, 466, 120], ht: ['n', 1, 466, 60], rr: ['n', 0, 233, 12], w: ['n', 0, 80, 0], rot: ROT, c: ['c', 'faint'], o: OP },
     line:   { x: ['n', -100, 566, 133], y: XY, x2: ['n', -100, 566, 333], y2: XY, w: ['n', 0.5, 40, 3], dash: ['b', false], cap: CAP, c: ['c', 'faint'], o: OP },
-    compass: { st: ['e', ['ring', 'ball'], 'ring'], x: XY, y: XY, r: ['n', 30, 240, 212], c: ['c', 'fg'], mc: ['c', 'acc'], o: OP }
+    compass: { st: ['e', ['ring', 'ball'], 'ring'], x: XY, y: XY, r: ['n', 30, 240, 212], c: ['c', 'fg'], mc: ['c', 'acc'], o: OP },
+    ctext:  { s: ['s', 40, 'TEXT'], x: XY, y: XY, r: ['n', 10, 240, 190], at: ANG(-90), fs: ['n', 8, 120, 24], fw: WEIGHT, ff: ['e', ['c', 'b'], 'b'], ls: ['n', 0, 20, 3], inv: ['b', false], c: ['c', 'dim'], o: OP },
+    clock:  { fmt: ['e', ['hm', 'hm12', 'hms', 'ampm', 'date', 'dm', 'day'], 'hm'], x: XY, y: ['n', -100, 566, 260], fs: ['n', 8, 240, 96], fw: WEIGHT, ff: ['e', ['c', 'b'], 'c'], a: ALIGN, ls: ['n', 0, 20, 0], c: ['c', 'fg'], rot: ROT, o: OP },
+    mate:   { id: ['id'], id2: ['id'], x: XY, y: ['n', -100, 566, 220], s: ['n', 0.3, 2, 1], c: ['c', 'fg'], o: OP },
+    tilt:   { st: ['e', ['pitch', 'roll'], 'pitch'], x: XY, y: ['n', -100, 566, 212], s: SCALE, nums: ['b', true], c: ['c', 'fg'], mc: ['c', 'acc'], al: ['b', true], o: OP },
+    shift:  { x: XY, y: XY, r: ['n', 20, 240, 206], w: ['n', 2, 80, 24], a0: ANG(206), sw: ANG(128), n: ['n', 2, 30, 12], gap: ['n', 0, 20, 2.4], fl: ['b', true], o: OP },
+    timer:  { x: XY, y: XY, s: SCALE, c: ['c', 'fg'], mc: ['c', 'acc'], o: OP }
   };
+  // Every part: when it shows (always, or while a value is on, off, warning or in alarm), blinking, and hidden or
+  // locked in Face Studio's layers
+  const COMMON = { when: ['e', ['always', 'on', 'off', 'warn', 'alarm'], 'always'], wid: ['ido'], bl: ['b', false], hid: ['b', false], lk: ['b', false] };
+  Object.keys(EL).forEach((t) => Object.assign(EL[t], COMMON));
   const HEXCOL = /^#[0-9a-fA-F]{6}$/;
-  const colourOk = (v) => typeof v === 'string' && (COLOURS.indexOf(v) >= 0 || HEXCOL.test(v));
+  const colourOk = (v) => typeof v === 'string' && (COLOURS.indexOf(v) >= 0 || v === 'bg' || HEXCOL.test(v));   // a part may also take the background's colour
   function cleanEl(o) {
     if (!o || typeof o !== 'object' || !Object.prototype.hasOwnProperty.call(EL, o.t)) return null;
     const spec = EL[o.t], e = { t: o.t };
@@ -55,9 +68,23 @@
       e[k] = out;
     });
     if (spec.id && spec.id[0] === 'id' && !e.id) e.id = 'spd';   // a value element always shows a value
+    if (spec.id2 && !e.id2) e.id2 = e.id;
+    if (!e.when) delete e.wid;                                    // a part that always shows waits on no value
     return e;
   }
 
+  // The values a Custom face shows, in its parts' order: the ones the pod reads for it
+  function slotsOf(els) {
+    const ids = [], add = (id) => { if (id && ids.indexOf(id) < 0) ids.push(id); };
+    (els || []).forEach((e) => {
+      if (e.t === 'compass') add('hdg');
+      if (e.t === 'tilt') add(e.st || 'pitch');
+      if (e.t === 'shift' || e.t === 'timer') add('rpm');
+      if (e.t === 'timer') add('spd');
+      add(e.id); add(e.id2); add(e.wid);
+    });
+    return ids.slice(0, 16);
+  }
   const str = (v, max, dflt) => { const s = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim() : ''; return (s || dflt || '').slice(0, max); };
   const num = (v) => (typeof v === 'number' && isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && isFinite(+v) ? +v : null));
   const clampInt = (v, lo, hi, dflt) => { const n = num(v); return n == null ? dflt : Math.round(Math.max(lo, Math.min(hi, n))); };
@@ -95,7 +122,11 @@
     };
     const about = str(o.about, 80); if (about) f.about = about;
     const author = str(o.author, 32); if (author) f.author = author;
-    if (template === 'launch') {
+    if (template === 'custom') {                         // the values it shows are the ones its parts use
+      f.els = (Array.isArray(o.els) ? o.els : []).slice(0, MAX_ELS).map(cleanEl).filter(Boolean);
+      f.slots = slotsOf(f.els);
+    }
+    if (template === 'launch' || (f.els && f.els.some((e) => e.t === 'shift' || e.t === 'timer'))) {   // shift lights' own settings
       f.shift = clampInt(o.shift, 2000, 12000, 6000);
       f.lightsFrom = clampInt(o.lightsFrom, 1000, f.shift - 200, Math.round(f.shift * 0.55));
     }
@@ -105,10 +136,6 @@
       if (Object.keys(c).length) f.cols = c;
     }
     if (typeof o.bg === 'string' && HEXCOL.test(o.bg) && o.bg.toUpperCase() !== '#000000') f.bg = o.bg.toUpperCase();   // the screen's background, black if not set
-    if (template === 'custom') {                         // the values it shows are the ones its elements use
-      f.els = (Array.isArray(o.els) ? o.els : []).slice(0, MAX_ELS).map(cleanEl).filter(Boolean);
-      f.slots = f.els.map((e) => (e.t === 'compass' ? 'hdg' : e.id)).filter((id, i, a) => id && a.indexOf(id) === i).slice(0, 16);   // a compass shows the heading
-    }
     if (o.metrics && typeof o.metrics === 'object') {      // display definitions for a profile's own values it shows
       const ms = {};
       Object.keys(o.metrics).forEach((id) => { if (CUSTOM.test(id) && f.slots.indexOf(id) >= 0) { const m = cleanMetric(o.metrics[id]); if (m) ms[id] = m; } });
@@ -263,6 +290,6 @@
 
   const api = { VERSION, TEMPLATES, PALETTES, READ_MODES, FileError, cleanFace, cleanProfile, cleanMetric, cleanLimits, cleanAlert,
     compile, hexBytes, faceFile, profileFile, read, linkHash, fromHash, isCustom: (id) => CUSTOM.test(id),
-    EL, ICONS, COLOURS, MAX_ELS, cleanEl };
+    EL, ICONS, COLOURS, MAX_ELS, cleanEl, slotsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OBDFile = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -104,9 +104,18 @@
   const metric = (id) => FACE.metric(composed(face), id);
   const nameOf = (id) => { const m = metric(id); return m ? m.name : id; };
   const lowSide = (m) => !!m && (m.wl != null || m.al != null) && m.w == null && m.a == null;
+  // A design's parts, leaving out hidden ones
+  const partsOf = (f, types) => f.template === 'custom' && (f.els || []).some((e) => types.indexOf(e.t) >= 0 && !e.hid);
+  // Faces that run on the launch timer's own clock: the Launch layout, or a design with a launch timer in it
+  const timed = (f) => f.template === 'launch' || partsOf(f, ['timer']);
+  // Faces an alarm doesn't take over: Mate's, and the launch timer's
+  const keepsFace = (f) => f.template === 'buddy' || f.template === 'launch' || partsOf(f, ['mate', 'timer']);
+  // Faces with shift lights to set up
+  const hasShift = (f) => f.template === 'launch' || partsOf(f, ['shift', 'timer']);
   function idsShown(f) {
     if (f.template === 'launch') return [];
-    return uniq((f.template === 'tilt' ? ['pitch', 'roll'] : COMPASS[f.template] ? ['hdg'] : []).concat(f.slots || []));
+    const ids = uniq((f.template === 'tilt' ? ['pitch', 'roll'] : COMPASS[f.template] ? ['hdg'] : []).concat(f.slots || []));
+    return timed(f) ? ids.filter((id) => id !== 'spd' && id !== 'rpm') : ids;   // the launch timer runs those itself
   }
 
   // ---------- The drive, the signals and the alerts ----------
@@ -152,7 +161,9 @@
     });
     if (!any) ack = false;
   }
-  const takeoverNow = () => (!ack && takeover && face.template !== 'buddy' && face.template !== 'launch' ? takeover : null);
+  const takeoverNow = () => (!ack && takeover && !keepsFace(face) ? takeover : null);
+  // The signals a face is drawn with: on a timed face, the launch timer's run over the drive's
+  function faceSig(f, now) { const L = launch.sig(now || performance.now()); return f.template === 'launch' ? L : timed(f) ? Object.assign({}, sig, L) : sig; }
   function ring(id) { if (soundOn) playSound(id); }
 
   // ---------- The live pod ----------
@@ -182,7 +193,7 @@
   function paint() {
     const f = composed(face);
     $('nowFace').textContent = face.name;
-    if (f.template === 'launch') { paintLaunch(); $('quiet').hidden = true; setNote('A standing start at the drag strip, on its own clock.', ''); return; }
+    if (timed(face)) { paintLaunch(); paintDesign(); $('quiet').hidden = true; setNote('A standing start at the drag strip, on its own clock.', ''); return; }
     const al = takeoverNow();
     const shownFace = al ? Object.assign({}, f, { name: 'Alert', template: 'hero', slots: [al] }) : f;
     stageFace.innerHTML = FACE.render(shownFace, sig, hist, reduced ? 10 : tick);
@@ -193,8 +204,8 @@
     else { const s = stateLine(); setNote(s[0], s[1]); }
   }
   function paintLaunch() {
-    const now = performance.now(), s = launch.sig(now);
-    stageFace.innerHTML = FACE.render(composed(face), s, null, reduced ? 10 : Math.floor(now / 60), { still: reduced });
+    const now = performance.now(), s = faceSig(face, now);
+    stageFace.innerHTML = FACE.render(composed(face), s, face.template === 'launch' ? null : hist, reduced ? 10 : Math.floor(now / 60), { still: reduced });
     stageFace.setAttribute('aria-label', face.name + ' face: ' + FACE.describe(face, s));
   }
   $('quiet').addEventListener('click', () => { ack = true; paint(); });
@@ -217,7 +228,8 @@
 
   // Try values: a slider for each value on the face and each value the pod watches
   function buildPins() {
-    const box = $('pins'), ids = face.template === 'launch' ? [] : uniq(idsShown(face).concat(Object.keys(profile.alerts).filter((id) => profile.alerts[id].on)));
+    const box = $('pins'), ids = face.template === 'launch' ? [] : uniq(idsShown(face).concat(Object.keys(profile.alerts).filter((id) => profile.alerts[id].on)))
+      .filter((id) => !timed(face) || (id !== 'spd' && id !== 'rpm'));
     Object.keys(pins).forEach((id) => { if (ids.indexOf(id) < 0) delete pins[id]; });
     box.textContent = '';
     if (!ids.length) { box.append(h('p', { text: 'Launch runs on its own, so there’s nothing to hold here.' })); return; }
@@ -299,18 +311,22 @@
   const LAUNCH_SAMPLE = { lrs: 1, lt: 4.21, l100: null, spd: 71, rpm: 5450 };
   function thumb(el, f) {
     const c = composed(f);
-    el.innerHTML = f.template === 'launch' ? FACE.render(c, LAUNCH_SAMPLE, null, 0, { still: true }) : FACE.render(c, sampleSig(), SAMPLE_HIST, 3, { still: true });
+    el.innerHTML = f.template === 'launch' ? FACE.render(c, LAUNCH_SAMPLE, null, 0, { still: true })
+      : FACE.render(c, timed(f) ? Object.assign(sampleSig(), LAUNCH_SAMPLE) : sampleSig(), SAMPLE_HIST, 3, { still: true });
   }
 
-  // ---------- Face: layout, colours, values ----------
+  // ---------- Face: layouts, colours, values ----------
+  // The layouts to start from; picking one replaces the design on the canvas (Undo brings it back)
   function buildLayouts() {
     const g = $('tplGrid');
     g.textContent = '';
-    Object.keys(TPL).forEach((id) => {
-      const t = TPL[id], fc = h('span', { class: 'face', 'aria-hidden': 'true' });
-      const inp = h('input', { type: 'radio', name: 'tpl', value: id, checked: face.template === id, onchange: () => setTemplate(id) });
+    Object.keys(TPL).filter((id) => id !== 'custom').concat('blank').forEach((id) => {
+      const t = id === 'blank' ? { name: 'Blank', about: 'Start from nothing' } : TPL[id], fc = h('span', { class: 'face', 'aria-hidden': 'true' });
+      const inp = h('input', { type: 'radio', name: 'tpl', value: id, checked: face.template === id, onchange: () => startFrom(id) });
       g.append(h('label', { class: 'opt' }, [inp, fc, h('span', { class: 'name', text: t.name }), h('span', { class: 'about', text: t.about })]));
-      thumb(fc, id === 'custom' ? customPreview() : { name: t.name, template: id, palette: face.palette, cols: face.cols, bg: face.bg, slots: DEFAULT_SLOTS[id], shift: 6000 });
+      thumb(fc, id === 'blank' ? { name: 'Blank', template: 'custom', palette: face.palette, cols: face.cols, bg: face.bg,
+        els: [{ t: 'line', x: 203, x2: 263, w: 6 }, { t: 'line', x: 233, y: 203, x2: 233, y2: 263, w: 6 }] }
+        : { name: t.name, template: id, palette: face.palette, cols: face.cols, bg: face.bg, slots: DEFAULT_SLOTS[id], shift: 6000 });
     });
   }
   function buildPalettes() {
@@ -386,22 +402,23 @@
     if (live) { tickOnce(true); ownT = setTimeout(() => changed(), 500); return; }   // while a picker is open, just redraw
     changed(); buildLayouts(); buildPalettes();
   }
-  function setTemplate(id) {
-    if (id === 'custom') {                                    // your earlier design if there is one, else this face as parts
-      const c = face.els && face.els.length ? { els: face.els, bg: face.bg } : toCustom(face);
-      face = F.cleanFace(Object.assign({}, face, { template: 'custom', els: c.els, bg: c.bg || face.bg }));
-      resetDesign();
-      changed(true);
-      buildPalettes();
-      return;
+  // Start again from a layout, or from nothing. The design you had is one Undo away.
+  function startFrom(id) {
+    const had = isCustom() && els().length;
+    remember();
+    if (id === 'blank') face = Object.assign({}, face, { template: 'custom', els: [], slots: [] });
+    else {
+      const n = TPL[id].slots.length, def = DEFAULT_SLOTS[id] || [], pool = (face.slots || []).filter((x) => { const m = metric(x); return m && !m.kind; });
+      const slots = [];
+      for (let i = 0; i < n; i++) slots.push(pool[i] || def[i] || null);
+      face = Object.assign({}, face, { template: id, slots: slots });
+      delete face.els;
+      if (id === 'launch') { face.shift = face.shift || 6000; face.lightsFrom = face.lightsFrom || 3300; }
     }
-    const n = TPL[id].slots.length, def = DEFAULT_SLOTS[id] || [];
-    const slots = [];
-    for (let i = 0; i < n; i++) slots.push(face.slots[i] || def[i] || null);
-    face = Object.assign({}, face, { template: id, slots: slots });
-    if (id === 'launch') { face.shift = face.shift || 6000; face.lightsFrom = face.lightsFrom || 3300; }
-    changed(true);
+    selSet = []; sel = -1; layoutDirty = true;
+    commit();
     buildPalettes();
+    if (had) say('Started again from ' + (id === 'blank' ? 'a blank face' : TPL[id].name) + '.', '', { label: 'Undo', fn: undo });
   }
   function valueOptions(sel, current, optional) {
     sel.textContent = '';
@@ -422,27 +439,50 @@
     }
     sel.value = current || '';
   }
+  // The values a design's parts show, to swap one for another everywhere at once
+  const partValues = () => uniq([].concat.apply([], els().map((e) => [e.id, e.id2, e.wid])));
+  function swapValue(from, to) {
+    if (!to || to === from) return;
+    edit();
+    els().forEach((e) => ['id', 'id2', 'wid'].forEach((k) => { if (e[k] === from) e[k] = to; }));
+    commit();
+    say('Swapped ' + nameOf(from) + ' for ' + nameOf(to) + ' across the face.', '', { label: 'Undo', fn: undo });
+  }
   function buildSlots() {
-    const t = TPL[face.template], box = $('slots');
+    const box = $('slots'), act = document.activeElement, had = act && box.contains(act) ? act.id : '';
     box.textContent = '';
-    $('slotBox').hidden = !t.slots.length;
-    $('launchBox').hidden = face.template !== 'launch';
-    $('designBox').hidden = face.template !== 'custom';
-    if (face.template === 'custom') designSide();
-    t.slots.forEach((label, i) => {
-      const optional = i >= t.need, sel = h('select', { id: 'slot' + i, onchange: (e) => { face.slots[i] = e.target.value || null; changed(); } });
-      valueOptions(sel, face.slots[i], optional);
-      box.append(h('label', { class: 'field' }, [h('span', { text: label + (optional ? ', optional' : '') }), sel]));
-    });
-    $('slotHint').textContent = { graph: 'The graph shows the last minute of its value.', tilt: 'Pitch and roll come from the pod’s own motion sensor.', buddy: 'Mate’s eyes fill with the two values, and Mate reacts to the whole car.', needle: 'The needle’s scale follows the value’s range.',
-      ball: 'The heading comes from the pod’s own compass. The ball stays level as the car tilts, like a real one.',
-      dial: 'The heading comes from the pod’s own compass. The ring turns so the way you’re heading is at the top.' }[face.template] || '';
-    if (face.template === 'launch') { $('fShift').value = face.shift; $('fLights').value = face.lightsFrom; }
+    $('launchBox').hidden = !hasShift(face);
+    if (hasShift(face)) { $('fShift').value = face.shift || 6000; $('fLights').value = face.lightsFrom || 3300; }
+    designSide();
+    if (isCustom()) {
+      const ids = partValues();
+      $('slotBox').hidden = !ids.length;
+      ids.forEach((id, i) => {
+        const n = els().filter((e) => e.id === id || e.id2 === id || e.wid === id).length;
+        const s = h('select', { id: 'swap' + i, onchange: (ev) => swapValue(id, ev.target.value) });
+        valueOptions(s, id, false);
+        box.append(h('label', { class: 'field' }, [h('span', { text: n === 1 ? 'Shown by 1 part' : 'Shown by ' + n + ' parts' }), s]));
+      });
+      $('slotHint').textContent = 'Swap a value for another and every part showing it follows.';
+    } else {
+      const t = TPL[face.template];
+      $('slotBox').hidden = !t.slots.length;
+      t.slots.forEach((label, i) => {
+        const optional = i >= t.need, s = h('select', { id: 'slot' + i, onchange: (e) => { remember(); face.slots[i] = e.target.value || null; changed(); } });
+        valueOptions(s, face.slots[i], optional);
+        box.append(h('label', { class: 'field' }, [h('span', { text: label + (optional ? ', optional' : '') }), s]));
+      });
+      $('slotHint').textContent = { graph: 'The graph shows the last minute of its value.', tilt: 'Pitch and roll come from the pod’s own motion sensor.', buddy: 'Mate’s eyes fill with the two values, and Mate reacts to the whole car.', needle: 'The needle’s scale follows the value’s range.',
+        ball: 'The heading comes from the pod’s own compass. The ball stays level as the car tilts, like a real one.',
+        dial: 'The heading comes from the pod’s own compass. The ring turns so the way you’re heading is at the top.' }[face.template] || '';
+    }
+    if (had && $(had)) $(had).focus({ preventScroll: true });
   }
   $('fName').addEventListener('input', (e) => { face.name = e.target.value.slice(0, 24) || 'My face'; saveFace(); $('nowFace').textContent = face.name; });
   $('fName').addEventListener('blur', (e) => { e.target.value = face.name; });
   function launchField(key, el) {
     el.addEventListener('change', () => {
+      remember();
       face = F.cleanFace(Object.assign({}, face, { [key]: +el.value }));
       $('fShift').value = face.shift; $('fLights').value = face.lightsFrom;
       changed();
@@ -454,7 +494,8 @@
   // Something about the face changed: keep it, redraw what shows it
   function changed(layout) {
     saveFace();
-    if (layout) { buildLayouts(); buildSlots(); } else if (isCustom()) designSide();
+    if (layout) buildLayouts();
+    if (layout || isCustom()) buildSlots(); else designSide();
     paintOwn();
     buildPins();
     markStop();
@@ -469,16 +510,24 @@
     buildLayouts(); buildPalettes(); buildSlots(); buildPins(); markStop(); renderMine(); tickOnce(true);
   }
 
-  // ---------- Face: the designer, for Custom faces ----------
-  // A custom face is a list of parts drawn in order, the last on top (the format is in docs/face-files.md).
-  // The canvas redraws with the drive, as the pod does. Every edit ends in commit(), which cleans the face as a file is cleaned.
+  // ---------- Face: the editor ----------
+  // Every face opens on the canvas as parts (the format is in docs/face-files.md). A built-in layout stays a layout,
+  // small and drawn by the pod itself, until a part on the canvas changes: then it becomes your own design, made of
+  // the same parts and drawn the same (OBDFace.toParts), and Undo takes it back. Every edit ends in commit(), which
+  // cleans the face as a file is cleaned.
   const EL = F.EL, PALS = FACE.colours, SVGNS = 'http://www.w3.org/2000/svg';
   const dflt = (s) => (s[0] === 'n' ? s[3] : s[0] === 'b' || s[0] === 'c' ? s[1] : s[0] === 'e' || s[0] === 's' ? s[2] : null);
-  const PART = { value: 'Number', label: 'Label', text: 'Text', arc: 'Arc', bar: 'Bar', needle: 'Needle', ticks: 'Scale', graph: 'Graph', lamp: 'Light', icon: 'Icon', compass: 'Compass', circle: 'Circle', rect: 'Box', line: 'Line' };
+  const PART = { value: 'Number', label: 'Label', arc: 'Arc', bar: 'Bar', needle: 'Needle', ticks: 'Scale', graph: 'Graph', lamp: 'Light',
+    text: 'Text', ctext: 'Curved text', clock: 'Clock', circle: 'Circle', rect: 'Box', line: 'Line', icon: 'Icon',
+    mate: 'Mate', tilt: 'Tilt', compass: 'Compass', shift: 'Shift lights', timer: 'Launch timer' };
+  const ADD = [['Values', ['value', 'label', 'arc', 'bar', 'needle', 'ticks', 'graph', 'lamp']], ['Words', ['text', 'ctext', 'clock']],
+    ['Shapes', ['circle', 'rect', 'line', 'icon']], ['Characters and gauges', ['mate', 'tilt', 'compass', 'shift', 'timer']]];
   const GLYPH = {
     value: '<text x="12" y="17.5" text-anchor="middle" stroke="none" fill="currentColor" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="15">88</text>',
     label: '<text x="12" y="15.5" text-anchor="middle" stroke="none" fill="currentColor" font-family="Barlow, Arial, sans-serif" font-weight="600" font-size="8.5" letter-spacing="0.6">ECT</text>',
     text: '<path d="M6 6 h12 M12 6 v13"/>',
+    ctext: '<path d="M4.5 18 A8.5 8.5 0 0 1 19.5 18" opacity=".45"/><path d="M8.5 8.5 h7 M12 8.5 v7.5"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5 v4.5 l3 2"/>',
     arc: '<path d="M6.3 17.7 A8 8 0 1 1 17.7 17.7"/>',
     bar: '<path d="M4 12 h16" opacity=".35" stroke-width="4"/><path d="M4 12 h9" stroke-width="4"/>',
     needle: '<path d="M6.3 17.7 A8 8 0 1 1 17.7 17.7" opacity=".45"/><path d="M12 12 L16.5 6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
@@ -489,54 +538,110 @@
     compass: '<circle cx="12" cy="12" r="8.5"/><path d="M12 6.5 L14.2 12 L12 17.5 L9.8 12 Z" fill="currentColor" stroke-width="1"/>',
     circle: '<circle cx="12" cy="12" r="7.5"/>',
     rect: '<rect x="4.5" y="7" width="15" height="10" rx="2.5"/>',
-    line: '<path d="M5 18 L19 6"/>'
+    line: '<path d="M5 18 L19 6"/>',
+    mate: '<circle cx="8" cy="10" r="3.3"/><circle cx="16" cy="10" r="3.3"/><path d="M8.5 16.5 q3.5 2.6 7 0"/>',
+    tilt: '<path d="M4 18.5 h16" opacity=".45"/><path d="M5.5 15.5 l1 -4 l3 -3.4 l7.4 1.9 l1.4 4.7 Z M8.5 15.9 v1.4 M15.8 17.8 v-1.3" transform="rotate(-8 12 13)"/>',
+    shift: '<path d="M4.6 14 A8 8 0 0 1 6.6 8.8 M8.6 6.6 A8 8 0 0 1 11 5.9 M13 5.9 A8 8 0 0 1 15.4 6.6 M17.4 8.8 A8 8 0 0 1 19.4 14" stroke-width="2.6"/>',
+    timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5 V9.5 M10 3.5 h4 M12 3.5 v2.5"/>'
+  };
+  const UI = {                                               // toolbar and layer icons, on the same 24 grid
+    add: '<path d="M12 5 v14 M5 12 h14"/>',
+    minus: '<path d="M5 12 h14"/>',
+    undo: '<path d="M9 6 L4 11 L9 16 M4 11 h9.5 a5.5 5.5 0 0 1 0 11 H11"/>',
+    redo: '<path d="M15 6 L20 11 L15 16 M20 11 h-9.5 a5.5 5.5 0 0 0 0 11 H13"/>',
+    dup: '<path d="M8.5 8.5 h11 v11 h-11 Z M5 15.5 V5 h10.5"/>',
+    del: '<path d="M4 7 h16 M9 7 V4.5 h6 V7 M6.5 7 l1 13 h9 l1 -13 M10 11 v6 M14 11 v6"/>',
+    fwd: '<path d="M12 19 V7 M7 12 l5 -5 l5 5 M5 4 h14"/>',
+    back: '<path d="M12 5 v12 M7 12 l5 5 l5 -5 M5 20 h14"/>',
+    align: '<path d="M12 3 v18 M6 7 h12 v4 H6 Z M8.5 13 h7 v4 h-7 Z"/>',
+    eye: '<path d="M2.5 12 C5 7.5 8.4 5.5 12 5.5 s7 2 9.5 6.5 C19 16.5 15.6 18.5 12 18.5 S5 16.5 2.5 12 Z"/><circle cx="12" cy="12" r="2.8"/>',
+    eyeOff: '<path d="M2.5 12 C5 7.5 8.4 5.5 12 5.5 s7 2 9.5 6.5 C19 16.5 15.6 18.5 12 18.5 S5 16.5 2.5 12 Z" opacity=".45"/><path d="M4 20 L20 4"/>',
+    lock: '<path d="M7.5 11 V8 a4.5 4.5 0 0 1 9 0 v3 M5.5 11 h13 v9 h-13 Z"/>',
+    unlock: '<path d="M7.5 11 V8 a4.5 4.5 0 0 1 8.7 -1.6 M5.5 11 h13 v9 h-13 Z" opacity=".45"/>',
+    grip: '<path d="M9 6 h.01 M15 6 h.01 M9 12 h.01 M15 12 h.01 M9 18 h.01 M15 18 h.01" stroke-width="3"/>',
+    left: '<path d="M4 3 v18 M7 7 h12 v4 H7 Z M7 13 h7 v4 H7 Z"/>',
+    hcentre: '<path d="M12 3 v18 M6 7 h12 v4 H6 Z M8.5 13 h7 v4 h-7 Z"/>',
+    right: '<path d="M20 3 v18 M5 7 h12 v4 H5 Z M10 13 h7 v4 h-7 Z"/>',
+    top: '<path d="M3 4 h18 M7 7 v12 h4 V7 Z M13 7 v7 h4 V7 Z"/>',
+    vcentre: '<path d="M3 12 h18 M7 6 v12 h4 V6 Z M13 8.5 v7 h4 v-7 Z"/>',
+    bottom: '<path d="M3 20 h18 M7 5 v12 h4 V5 Z M13 10 v7 h4 v-7 Z"/>',
+    hdist: '<path d="M4 4 v16 M20 4 v16 M9.5 8 h5 v8 h-5 Z"/>',
+    vdist: '<path d="M4 4 h16 M4 20 h16 M8 9.5 v5 h8 v-5 Z"/>'
   };
   const ORDER = {
-    value: ['id', 'fs', 'fw', 'ff', 'a', 'ls', 'u', 'fit', 'c', 'al', 'o', 'x', 'y', 'rot'],
+    value: ['id', 'hd', 'fs', 'fw', 'ff', 'a', 'ls', 'u', 'deg', 'pre', 'fit', 'c', 'al', 'o', 'x', 'y', 'rot'],
     label: ['id', 'what', 'fs', 'fw', 'ff', 'a', 'ls', 'c', 'o', 'x', 'y', 'rot'],
     text: ['s', 'fs', 'fw', 'ff', 'a', 'ls', 'c', 'o', 'x', 'y', 'rot'],
-    arc: ['id', 'r', 'w', 'a0', 'sw', 'cap', 'v', 'tr', 'z', 'c', 'al', 'tc', 'o', 'x', 'y'],
-    bar: ['id', 'l', 'w', 'rot', 'cap', 'tr', 'z', 'c', 'al', 'tc', 'o', 'x', 'y'],
+    ctext: ['s', 'fs', 'fw', 'ff', 'ls', 'r', 'at', 'inv', 'c', 'o', 'x', 'y'],
+    clock: ['fmt', 'fs', 'fw', 'ff', 'a', 'ls', 'c', 'o', 'x', 'y', 'rot'],
+    arc: ['id', 'r', 'w', 'a0', 'sw', 'seg', 'gap', 'cap', 'v', 'tr', 'z', 'c', 'al', 'tc', 'o', 'x', 'y'],
+    bar: ['id', 'l', 'w', 'rot', 'seg', 'gap', 'cap', 'tr', 'z', 'c', 'al', 'tc', 'o', 'x', 'y'],
     needle: ['id', 'r', 'w', 'tail', 'hub', 'a0', 'sw', 'c', 'al', 'o', 'x', 'y'],
     ticks: ['id', 'auto', 'nums', 'r', 'n', 'maj', 'l', 'ml', 'w', 'mw', 'nfs', 'nr', 'a0', 'sw', 'c', 'mc', 'o', 'x', 'y'],
-    graph: ['id', 'wd', 'ht', 'lw', 'fill', 'grid', 'c', 'al', 'o', 'x', 'y'],
+    graph: ['id', 'wd', 'ht', 'lw', 'fill', 'grid', 'lims', 'c', 'al', 'o', 'x', 'y'],
     lamp: ['id', 'ic', 'r', 'c', 'off', 'o', 'x', 'y'],
     icon: ['ic', 'id', 's', 'rot', 'c', 'al', 'o', 'x', 'y'],
     compass: ['st', 'r', 'c', 'mc', 'o', 'x', 'y'],
     circle: ['r', 'w', 'c', 'o', 'x', 'y'],
     rect: ['wd', 'ht', 'rr', 'w', 'rot', 'c', 'o', 'x', 'y'],
-    line: ['w', 'cap', 'dash', 'c', 'o', 'x', 'y', 'x2', 'y2']
+    line: ['w', 'cap', 'dash', 'c', 'o', 'x', 'y', 'x2', 'y2'],
+    mate: ['id', 'id2', 's', 'c', 'o', 'x', 'y'],
+    tilt: ['st', 's', 'nums', 'c', 'mc', 'al', 'o', 'x', 'y'],
+    shift: ['n', 'r', 'w', 'a0', 'sw', 'gap', 'fl', 'o', 'x', 'y'],
+    timer: ['s', 'c', 'mc', 'o', 'x', 'y']
   };
   const LABEL = { id: 'Value', what: 'Shows', s: 'Text', x: 'X', y: 'Y', x2: 'End X', y2: 'End Y', fs: 'Size', fw: 'Weight', ff: 'Type', a: 'Align', ls: 'Spacing',
     u: 'Show the unit', fit: 'Shrink long numbers', r: 'Radius', w: 'Thickness', a0: 'Starts at, °', sw: 'Sweep, °', tr: 'Track', z: 'Warning bands', v: 'Fill to the value',
     cap: 'Ends', c: 'Colour', tc: 'Track colour', al: 'Amber and red past its levels', o: 'Opacity', rot: 'Rotation, °', l: 'Length', tail: 'Tail', hub: 'Hub',
     auto: 'Marks from its range', nums: 'Numbers', n: 'Marks', maj: 'Long mark every', ml: 'Long mark length', mw: 'Long mark thickness', nfs: 'Number size',
     nr: 'Number radius', mc: 'Long mark colour', wd: 'Width', ht: 'Height', lw: 'Line', fill: 'Shade under the line', grid: 'Grid lines', ic: 'Icon',
-    off: 'Colour when off', rr: 'Corners', dash: 'Dashed' };
-  const LABEL_BY = { bar: { rot: 'Angle, °' }, lamp: { r: 'Size', c: 'Colour when on' }, icon: { id: 'Colours from', s: 'Size' }, needle: { r: 'Length' },
-    compass: { st: 'Style', r: 'Size', c: 'Marks colour', mc: 'North colour' },
+    off: 'Colour when off', rr: 'Corners', dash: 'Dashed', hd: 'Heading as', deg: 'Degree sign after it', pre: 'Its label in front',
+    seg: 'Lights, 0 for a smooth fill', gap: 'Gap between lights, °', lims: 'Highest and lowest beside it', at: 'Centred at, °', inv: 'Reads along the bottom',
+    fmt: 'Shows', id2: 'Second value', st: 'Style', fl: 'Flash at the shift point' };
+  const LABEL_BY = { bar: { rot: 'Angle, °', gap: 'Gap between lights' }, lamp: { r: 'Size', c: 'Colour when on' }, icon: { id: 'Colours from', s: 'Size' }, needle: { r: 'Length' },
+    compass: { r: 'Size', c: 'Marks colour', mc: 'North colour' },
     circle: { w: 'Outline, 0 fills it' }, rect: { w: 'Outline, 0 fills it' }, line: { x: 'Start X', y: 'Start Y' },
-    ticks: { id: 'Numbers from', l: 'Mark length', w: 'Mark thickness', c: 'Mark colour' } };
+    ticks: { id: 'Numbers from', l: 'Mark length', w: 'Mark thickness', c: 'Mark colour' },
+    mate: { id: 'Left eye', id2: 'Right eye', s: 'Size', c: 'Eyes and mouth' }, tilt: { st: 'Shows', s: 'Size', nums: 'Angle and its name', c: 'Car colour', mc: 'Pointer colour' },
+    shift: { n: 'Lights', gap: 'Gap, °' }, timer: { s: 'Size', c: 'Numbers colour', mc: 'Results colour' }, ctext: { s: 'Text' } };
   const ENUM = {
     fw: [[300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Heavy']],
     ff: [['c', 'Condensed'], ['b', 'Standard']],
     a: [['middle', 'Centre'], ['start', 'Left'], ['end', 'Right']],
     cap: [['round', 'Round'], ['butt', 'Square']],
-    what: [['lab', 'Short label'], ['unit', 'Unit'], ['name', 'Full name'], ['min', 'Lowest'], ['max', 'Highest']],
-    st: [['ring', 'Ring round the edge'], ['ball', 'Floating ball']]
+    what: [['lab', 'Short label'], ['unit', 'Unit'], ['ku', 'Unit, ×1000 when large'], ['name', 'Full name'], ['min', 'Lowest'], ['max', 'Highest']],
+    hd: [['no', 'Number'], ['deg', 'Degrees'], ['card', 'Compass point'], ['both', 'Point and degrees']],
+    fmt: [['hm', 'Time, 24-hour'], ['hm12', 'Time, 12-hour'], ['hms', 'Time with seconds'], ['ampm', 'AM or PM'], ['date', 'Day and date'], ['dm', 'Date'], ['day', 'Day of the week']],
+    when: [['always', 'Always'], ['on', 'While a value is on'], ['off', 'While a value is off'], ['warn', 'At a value’s warning level'], ['alarm', 'At a value’s alarm level']]
   };
+  const ENUM_BY = { compass: { st: [['ring', 'Ring round the edge'], ['ball', 'Floating ball']] }, tilt: { st: [['pitch', 'Pitch, from the side'], ['roll', 'Roll, from behind']] } };
+  const WHEN_SHORT = { on: 'while on', off: 'while off', warn: 'at warning', alarm: 'in alarm' };
   const ICON_NAMES = { none: 'No icon', temp: 'Temperature', fuel: 'Fuel', battery: 'Battery', drop: 'Oil', turbo: 'Turbo', engine: 'Engine', warn: 'Warning',
     speed: 'Speed', mountain: 'Hills', clock: 'Clock', bolt: 'Charge', fan: 'Fan', flag: 'Flag', gear: 'Gear', leaf: 'Eco', snow: 'Cold', car: 'Car' };
-  const ROLE = { fg: 'Main', dim: 'Soft', faint: 'Faint', acc: 'Accent', warn: 'Warning', alarm: 'Alarm', cold: 'Cold', go: 'Good' };
-  const STEP = { o: 0.05, w: 0.5, mw: 0.5, lw: 0.5, ls: 0.5 };
-  const NEW_PART = { value: { y: 250 }, label: { y: 160 }, text: { y: 330 }, ticks: { auto: true, nums: true }, lamp: { y: 100 }, icon: { y: 120 }, circle: { r: 40 } };
-  const SIZE_KEYS = { value: ['fs'], label: ['fs'], text: ['fs'], arc: ['r'], bar: ['l'], needle: ['r', 'tail', 'hub'], ticks: ['r', 'nr'], lamp: ['r'], icon: ['s'], compass: ['r'], circle: ['r'] };
+  const ROLE = { fg: 'Main', dim: 'Soft', faint: 'Faint', acc: 'Accent', warn: 'Warning', alarm: 'Alarm', cold: 'Cold', go: 'Good', bg: 'Background' };
+  const STEP = { o: 0.05, w: 0.5, mw: 0.5, lw: 0.5, ls: 0.5 }, STEP_BY = { mate: { s: 0.1 }, tilt: { s: 0.1 }, timer: { s: 0.1 }, shift: { gap: 0.1 } };
+  const NEW_PART = { value: { y: 250 }, label: { y: 160 }, text: { y: 330 }, ctext: {}, clock: {}, ticks: { auto: true, nums: true }, lamp: { y: 100, ic: 'warn' }, icon: { y: 120 }, circle: { r: 40 } };
+  // What grows when a part is resized from a corner (positions scale too, about the opposite corner)
+  const SIZE_KEYS = { value: ['fs', 'ls'], label: ['fs', 'ls'], text: ['fs', 'ls'], ctext: ['fs', 'r', 'ls'], clock: ['fs', 'ls'], arc: ['r', 'w'], bar: ['l', 'w'],
+    needle: ['r', 'tail', 'hub', 'w'], ticks: ['r', 'l', 'ml', 'w', 'mw', 'nfs', 'nr'], graph: ['wd', 'ht', 'lw'], lamp: ['r'], icon: ['s'], compass: ['r'],
+    circle: ['r', 'w'], rect: ['wd', 'ht', 'rr', 'w'], mate: ['s'], tilt: ['s'], shift: ['r', 'w'], timer: ['s'] };
+  const ROUND = { arc: 1, needle: 1, ticks: 1, shift: 1 };   // parts drawn round a centre, with a handle at each end
 
-  const stage = $('dzStage'), dzFace = $('dzFace'), dzOver = $('dzOver');
-  let sel = -1, drag = null, commitT = 0, lastKey = '', lastAt = 0;
-  const undoS = [], redoS = [], guide = { x: false, y: false };
+  const stage = $('dzStage'), dzFace = $('dzFace'), dzOver = $('dzOver'), canvasBox = $('edCanvas'), typer = $('edType');
+  let selSet = [], sel = -1, drag = null, commitT = 0, lastKey = '', lastAt = 0, zoom = 1, partClip = null, pasteN = 0, layoutDirty = false;
+  let viewKey = '', viewFace = null, marquee = null;
+  const undoS = [], redoS = [], guides = [];
   const isCustom = () => face.template === 'custom';
   const els = () => face.els || (face.els = []);
+  // A layout as the parts that draw it, worked out again only when the layout or its values change
+  function parted() {
+    const k = JSON.stringify([face.template, face.slots, face.shift, face.lightsFrom]);
+    if (k !== viewKey) { viewKey = k; viewFace = FACE.toParts(face); }
+    return viewFace;
+  }
+  // The face as parts: your design, or the layout's
+  const vels = () => (isCustom() ? els() : parted().els);
+  const view = () => (isCustom() ? face : Object.assign({}, face, { template: 'custom', els: parted().els, slots: parted().slots }));
   const spec = (e) => EL[e.t] || {};
   const get = (e, k) => (e[k] != null ? e[k] : spec(e)[k] ? dflt(spec(e)[k]) : null);
   const clampK = (e, k, v) => { const s = spec(e)[k]; return s && s[0] === 'n' ? Math.round(Math.max(s[1], Math.min(s[2], v)) * 10) / 10 : v; };
@@ -547,329 +652,608 @@
     return s;
   }
 
-  // A built-in layout as parts, placed where that layout draws them, so Custom starts from the face you have
-  function toCustom(f) {
-    const tpl = TPL[f.template] ? f.template : 'hero', def = DEFAULT_SLOTS[tpl] || [], E = [], given = (i) => (f.slots && f.slots[i]) || null;
-    const s = (i) => given(i) || def[i] || 'spd';
-    const lab = (id, x, y, fs, ls, o) => Object.assign({ t: 'label', id: id, x: x, y: y, fs: fs, ls: ls }, o);
-    const unit = (id, x, y, fs) => ({ t: 'label', id: id, what: 'unit', x: x, y: y, fs: fs, fw: 500, ls: 0 });
-    const val = (id, x, y, fs, o) => Object.assign({ t: 'value', id: id, x: x, y: y, fs: fs }, o);
-    const scale = (a0, sw, n, maj, ml) => ({ t: 'ticks', a0: a0, sw: sw, n: n, maj: maj, r: 188, l: 8, ml: ml, w: 3, mw: 3, c: 'dim', mc: 'dim', o: 0.7 });
-    const line = (x, y, x2, y2) => ({ t: 'line', x: x, y: y, x2: x2, y2: y2, w: 2 });
-    const small = (id, x, y, o) => { o = o || {}; E.push(lab(id, x, y - (o.lgap || 44), o.lfs || 17, 3), val(id, x, y, o.fs || 54), unit(id, x, y + (o.ugap || 24), o.ufs || 17)); };
-    if (tpl === 'duo') {
-      [[0, 120, 120, 148], [1, 60, -120, 318]].forEach((c) => { const id = s(c[0]); E.push({ t: 'arc', id: id, a0: c[1], sw: c[2] }, scale(c[1], c[2], 8, 4, 16), lab(id, c[3], 176, 19, 3), val(id, c[3], 262, 96), unit(id, c[3], 296, 22)); });
-      E.push(line(233, 150, 233, 316));
-    } else if (tpl === 'trio') {
-      const id = s(0);
-      E.push({ t: 'arc', id: id, a0: 200, sw: 140 }, scale(200, 140, 14, 7, 16), lab(id, 233, 112, 21, 4), val(id, 233, 214, 118), unit(id, 233, 250, 23), line(110, 286, 356, 286), line(233, 302, 233, 404));
-      small(s(1), 163, 362); small(s(2), 303, 362);
-    } else if (tpl === 'quad') {
-      E.push(line(233, 124, 233, 404), line(96, 266, 370, 266));
-      [[163, 200, 190], [303, 200, 280], [163, 334, 100], [303, 334, 10]].forEach((q, i) => {
-        const id = s(i);
-        E.push({ t: 'arc', id: id, r: 214, w: 9, a0: q[2], sw: 70, z: false });
-        small(id, q[0], q[1], { fs: 60, lgap: 46, ugap: 25, lfs: 16, ufs: 16 });
-      });
-    } else if (tpl === 'needle') {
-      const id = s(0), m = metric(id) || {}, kilo = m.max >= 1000;
-      E.push({ t: 'arc', id: id, r: 205, w: 9, a0: 150, sw: 240, tr: false, v: false }, { t: 'ticks', id: id, auto: true, nums: true, w: 2.5, nfs: 30 }, lab(id, 233, 300, 21, 4),
-        kilo ? { t: 'text', s: ('×1000 ' + (m.unit || '')).trim(), y: 326, fs: 17, fw: 500, ls: 0, c: 'dim' } : unit(id, 233, 326, 17), val(id, 233, 398, 50, { fit: false }));
-      if (given(1)) E.push(lab(given(1), 226, 436, 20, 1, { a: 'end' }), val(given(1), 240, 436, 20, { a: 'start', ff: 'b', u: true, fit: false, c: 'dim', ls: 1 }));
-      E.push({ t: 'needle', id: id, r: 196 });
-    } else if (tpl === 'graph') {
-      const id = s(0);
-      E.push(lab(id, 233, 104, 21, 4), val(id, 233, 190, 100), unit(id, 233, 222, 21), { t: 'graph', id: id, y: 294 },
-        { t: 'text', s: '−60 s', x: 70, y: 364, a: 'start', fs: 15, fw: 500, ls: 0, c: 'dim' }, { t: 'text', s: 'now', x: 396, y: 364, a: 'end', fs: 15, fw: 500, ls: 0, c: 'dim' });
-      if (given(1)) E.push(lab(given(1), 226, 408, 16, 3, { a: 'end' }), val(given(1), 240, 410, 30, { a: 'start', u: true, fit: false }));
-    } else if (tpl === 'ball') {
-      E.push({ t: 'circle', y: 200, r: 182, w: 14, c: '#1A1A1D' }, { t: 'compass', st: 'ball', y: 200, r: 168 }, val('hdg', 233, 418, 34, { u: true, fit: false }));
-      if (given(0)) E.push(lab(given(0), 226, 449, 17, 1, { a: 'end' }), val(given(0), 240, 449, 17, { a: 'start', ff: 'b', u: true, fit: false, c: 'dim', ls: 1 }));
-    } else if (tpl === 'dial') {
-      E.push({ t: 'compass' }, val('hdg', 233, 262, 96, { fit: false }), lab('hdg', 233, 168, 20, 4));
-      const a = given(0), b = given(1), sm = { fs: 38, lgap: 30, ugap: 20, lfs: 13, ufs: 13 };
-      if (a && b) { small(a, 186, 340, sm); small(b, 280, 340, sm); } else if (a || b) small(a || b, 233, 340, sm);
-    } else {                                                  // Hero; the other layouts start from it too
-      const id = given(0) || 'spd', r = 168 * Math.SQRT1_2;   // r: where the hero arc's ends sit, at 135° and 45°
-      E.push({ t: 'arc', id: id }, scale(135, 270, 20, 5, 18),
-        { t: 'label', id: id, what: 'min', x: 233 - r + 4, y: 233 + r + 26, fs: 20, fw: 500, ff: 'c', ls: 0 },
-        { t: 'label', id: id, what: 'max', x: 233 + r - 4, y: 233 + r + 26, fs: 20, fw: 500, ff: 'c', ls: 0 },
-        lab(id, 233, 148, 24, 5), val(id, 233, 282, 156), unit(id, 233, 322, 28));
-      if (tpl === 'hero' && given(1)) E.push(lab(given(1), 233, 384, 15, 3), val(given(1), 233, 422, 36, { u: true, fit: false }));
-    }
-    return { els: E.map(F.cleanEl).filter(Boolean), bg: null };
-  }
-  function customPreview() {
-    const c = isCustom() || (face.els && face.els.length) ? { els: els(), bg: face.bg } : toCustom(face);
-    return { name: 'Custom', template: 'custom', palette: face.palette, els: c.els, bg: c.bg || undefined };
-  }
-  function customThumb() { const fc = document.querySelector('#tplGrid input[value="custom"] + .face'); if (fc) thumb(fc, customPreview()); }
-
-  // Undo keeps whole designs; edits to one setting within a moment count as one step
-  const snapshot = () => JSON.stringify({ els: els(), bg: face.bg || null });
+  // Undo keeps whole designs, the layout with them (colours have their own Undo); edits to one setting within a
+  // moment count as one step
+  const snapshot = () => JSON.stringify({ template: face.template, slots: face.slots || [], els: isCustom() ? els() : null, shift: face.shift || null, lightsFrom: face.lightsFrom || null });
   function remember(key) {
     const now = Date.now();
     if (key && key === lastKey && now - lastAt < 1500) { lastAt = now; return; }
     lastKey = key || ''; lastAt = now;
     undoS.push(snapshot()); if (undoS.length > 100) undoS.shift();
     redoS.length = 0;
-    dzTools();
+    edTools();
+  }
+  // Before a part changes: keep an undo step, and turn a layout into its parts
+  function edit(key) {
+    remember(key);
+    if (isCustom()) return;
+    face = FACE.toParts(face);
+    viewKey = '';
+    layoutDirty = true;
   }
   function restore(s) {
     const o = JSON.parse(s);
-    face.els = o.els; if (o.bg) face.bg = o.bg; else delete face.bg;
-    if (sel >= face.els.length) sel = face.els.length - 1;
-    lastKey = '';
+    face = Object.assign({}, face, { template: o.template, slots: o.slots || [] });
+    if (o.els) face.els = o.els; else delete face.els;
+    if (o.shift) face.shift = o.shift; else delete face.shift;
+    if (o.lightsFrom) face.lightsFrom = o.lightsFrom; else delete face.lightsFrom;
+    lastKey = ''; layoutDirty = true; viewKey = '';
     commit();
   }
-  function undo() { if (!undoS.length) return; redoS.push(snapshot()); restore(undoS.pop()); }
-  function redo() { if (!redoS.length) return; undoS.push(snapshot()); restore(redoS.pop()); }
-  function resetDesign() { sel = -1; drag = null; undoS.length = 0; redoS.length = 0; lastKey = ''; clearTimeout(commitT); commitT = 0; }
+  function undo() { if (!undoS.length) return; typer.hidden = true; redoS.push(snapshot()); restore(undoS.pop()); }
+  function redo() { if (!redoS.length) return; typer.hidden = true; undoS.push(snapshot()); restore(redoS.pop()); }
+  function resetDesign() { selSet = []; sel = -1; drag = null; undoS.length = 0; redoS.length = 0; lastKey = ''; viewKey = ''; clearTimeout(commitT); commitT = 0; typer.hidden = true; }
   function commit() {
     clearTimeout(commitT); commitT = 0;
-    if (!isCustom()) return;
     face = F.cleanFace(face);
-    changed();
-    customThumb();
+    const lay = layoutDirty;
+    layoutDirty = false;
+    changed(lay);
   }
   function commitSoon() { clearTimeout(commitT); commitT = setTimeout(commit, 450); }
 
-  function select(i) {
+  // ----- Selection -----
+  function select(list, primary) {
     if (commitT) commit();
-    sel = i;
+    selSet = uniq(list.map(String)).map(Number).filter((i) => i >= 0).sort((a, b) => a - b);
+    sel = primary != null && selSet.indexOf(primary) >= 0 ? primary : selSet.length ? selSet[selSet.length - 1] : -1;
     designSide();
     drawOverlay();
   }
+  const selectAll = () => select(vels().map((e, i) => i).filter((i) => !vels()[i].hid && !vels()[i].lk));
   function designSide() {
-    if (!isCustom()) return;
-    if (sel >= els().length) sel = -1;
-    stage.classList.toggle('has-sel', sel >= 0);
-    renderLayers(); buildInspector(); dzTools();
-    $('dzBg').value = (face.bg || '#000000').toLowerCase();
+    const n = vels().length;
+    selSet = selSet.filter((i) => i < n);
+    if (selSet.indexOf(sel) < 0) sel = selSet.length ? selSet[selSet.length - 1] : -1;
+    stage.classList.toggle('has-sel', selSet.length > 0);
+    renderLayers(); buildInspector(); edTools();
   }
-  function dzTools() {
-    const n = els().length, has = sel >= 0 && sel < n;
-    $('dzUndo').disabled = !undoS.length; $('dzRedo').disabled = !redoS.length;
-    $('dzDup').disabled = !has || n >= F.MAX_ELS; $('dzUp').disabled = !has || sel >= n - 1; $('dzDown').disabled = !has || sel <= 0;
-    $('dzDel').disabled = !has; $('dzClear').disabled = !n;
-    document.querySelectorAll('#dzAdd button').forEach((b) => { b.disabled = n >= F.MAX_ELS; });
+  function edTools() {
+    const n = vels().length, has = selSet.length > 0, full = n >= F.MAX_ELS;
+    $('edUndo').disabled = !undoS.length; $('edRedo').disabled = !redoS.length;
+    $('edDup').disabled = !has || n + selSet.length > F.MAX_ELS; $('edDel').disabled = !has;
+    $('edFwd').disabled = !has || selSet[selSet.length - 1] >= n - 1; $('edBack').disabled = !has || selSet[0] <= 0;
+    $('edAlignBtn').disabled = !has;
+    document.querySelectorAll('#edAdd button').forEach((b) => { b.disabled = full; });
+    $('edZoom').textContent = Math.round(zoom * 100) + '%';
+    $('edZoomOut').disabled = zoom <= 1; $('edZoomIn').disabled = zoom >= 3;
+    document.querySelectorAll('#edAlign button').forEach((b) => { const need = +b.getAttribute('data-need'); b.disabled = selSet.length < need; });
   }
 
-  // The canvas: the face itself, with a box round the selected part and a dot to resize it
+  // ----- The canvas: the face itself, drawn as the pod draws it, with boxes and handles over the selection -----
   function paintDesign() {
-    if (!isCustom() || $('p-face').hidden) return;
-    dzFace.innerHTML = FACE.render(composed(face), sig, hist, reduced ? 10 : tick, { tag: true });
+    if ($('p-face').hidden) return;
+    const f = composed(view()), T = timed(face), now = performance.now();
+    dzFace.innerHTML = FACE.render(f, T ? faceSig(face, now) : sig, hist, reduced ? 10 : T ? Math.floor(now / 60) : tick, { tag: true });
     drawOverlay();
   }
   function bboxOf(i) {
     const g = dzFace.querySelector('[data-i="' + i + '"]');
     if (!g) return null;
-    try { const b = g.getBBox(); return b.width || b.height ? b : null; } catch (e) { return null; }
+    try { const b = g.getBBox(); return b.width || b.height ? { x: b.x, y: b.y, width: b.width, height: b.height } : null; } catch (e) { return null; }
+  }
+  function unionBox(bs) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    bs.forEach((b) => { if (!b) return; x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); });
+    return x0 === Infinity ? null : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+  }
+  const ups = () => 466 / Math.max(1, stage.getBoundingClientRect().width);   // face units for one screen pixel
+  function handles(e) {                                        // where a lone part's special handles sit
+    const out = [], g = (k) => get(e, k);
+    if (e.t === 'line') { out.push(['la', g('x'), g('y')], ['lb', g('x2'), g('y2')]); return out; }
+    const rad = (a, r) => [g('x') + r * Math.cos(a * Math.PI / 180), g('y') + r * Math.sin(a * Math.PI / 180)];
+    if (ROUND[e.t]) { const r = g('r'); out.push(['as'].concat(rad(g('a0'), r)), ['ae'].concat(rad(g('a0') + g('sw'), r))); }
+    if (e.t === 'ctext') out.push(['at'].concat(rad(g('at'), g('r'))));
+    return out;
   }
   function drawOverlay() {
+    const a = vels(), u = ups(), n1 = (v) => Math.round(v * 10) / 10, pad = 5 * u;
     let s = '';
-    const e = sel >= 0 ? els()[sel] : null, n1 = (v) => Math.round(v * 10) / 10;
-    const dot = (x, y, k, end) => '<circle class="hdl" cx="' + n1(x) + '" cy="' + n1(y) + '" r="10"/><circle class="hit' + (end ? ' end' : '') + '" data-h="' + k + '" cx="' + n1(x) + '" cy="' + n1(y) + '" r="26"/>';
-    if (e) {
-      const b = bboxOf(sel), p = 7;
-      if (b) s += '<rect class="box" x="' + n1(b.x - p) + '" y="' + n1(b.y - p) + '" width="' + n1(b.width + 2 * p) + '" height="' + n1(b.height + 2 * p) + '" rx="8"/>';
-      else { const x = get(e, 'x'), y = get(e, 'y'); s += '<path class="cross" d="M' + (x - 14) + ' ' + y + ' h28 M' + x + ' ' + (y - 14) + ' v28"/>'; }
-      if (e.t === 'line') s += dot(get(e, 'x'), get(e, 'y'), 'a', true) + dot(get(e, 'x2'), get(e, 'y2'), 'b', true);
-      else if (b) s += dot(b.x + b.width + p, b.y + b.height + p, 'size');
+    const rect = (b, cls) => '<rect class="' + cls + '" x="' + n1(b.x - pad) + '" y="' + n1(b.y - pad) + '" width="' + n1(b.width + 2 * pad) + '" height="' + n1(b.height + 2 * pad) + '" rx="' + n1(4 * u) + '"/>';
+    const dot = (x, y, k, cls) => '<circle class="hdl' + (cls ? ' ' + cls : '') + '" cx="' + n1(x) + '" cy="' + n1(y) + '" r="' + n1(5.5 * u) + '"/><circle class="hit ' + (cls || 'corner-' + k) + '" data-h="' + k + '" cx="' + n1(x) + '" cy="' + n1(y) + '" r="' + n1(15 * u) + '"/>';
+    const boxes = selSet.map(bboxOf), locked = selSet.every((i) => a[i] && a[i].lk);
+    selSet.forEach((i, j) => {
+      const e = a[i];
+      if (!e) return;
+      if (boxes[j]) s += rect(boxes[j], 'box' + (e.lk ? ' locked' : '') + (selSet.length > 1 ? ' multi' : ''));
+      else { const x = get(e, 'x'), y = get(e, 'y'), c = 12 * u; s += '<path class="cross" d="M' + n1(x - c) + ' ' + n1(y) + ' h' + n1(2 * c) + ' M' + n1(x) + ' ' + n1(y - c) + ' v' + n1(2 * c) + '"/>'; }
+    });
+    const G = unionBox(boxes), one = selSet.length === 1 ? a[sel] : null;
+    if (G && !locked && !(one && one.t === 'line')) {
+      if (selSet.length > 1) s += rect(G, 'group');
+      [['tl', G.x, G.y], ['tr', G.x + G.width, G.y], ['bl', G.x, G.y + G.height], ['br', G.x + G.width, G.y + G.height]].forEach((c) => {
+        s += dot(c[1] + (c[0].charAt(1) === 'l' ? -pad : pad), c[2] + (c[0].charAt(0) === 't' ? -pad : pad), c[0]);
+      });
     }
-    if (guide.x) s += '<line class="guide" x1="233" y1="-40" x2="233" y2="506"/>';
-    if (guide.y) s += '<line class="guide" x1="-40" y1="233" x2="506" y2="233"/>';
+    if (one && !one.lk) handles(one).forEach((hd) => { s += dot(hd[1], hd[2], hd[0], 'end'); });
+    guides.forEach((gd) => { s += gd.axis === 'x' ? '<line class="guide" x1="' + n1(gd.v) + '" y1="-40" x2="' + n1(gd.v) + '" y2="506"/>' : '<line class="guide" x1="-40" y1="' + n1(gd.v) + '" x2="506" y2="' + n1(gd.v) + '"/>'; });
+    if (marquee) s += '<rect class="marquee" x="' + n1(Math.min(marquee.x0, marquee.x1)) + '" y="' + n1(Math.min(marquee.y0, marquee.y1)) + '" width="' + n1(Math.abs(marquee.x1 - marquee.x0)) + '" height="' + n1(Math.abs(marquee.y1 - marquee.y0)) + '"/>';
     dzOver.innerHTML = s;
   }
   const toFace = (ev) => { const r = stage.getBoundingClientRect(); return { x: (ev.clientX - r.left) * 466 / r.width, y: (ev.clientY - r.top) * 466 / r.height }; };
-  // The part under the pointer: one it touches, else the smallest whose box it is in (thin lines and empty arcs are hard to hit)
-  function hitTest(ev, p) {
-    const g = ev.target && ev.target.closest ? ev.target.closest('[data-i]') : null;
-    if (g && dzFace.contains(g)) return +g.getAttribute('data-i');
-    let best = -1, area = Infinity;
-    dzFace.querySelectorAll('[data-i]').forEach((n) => {
-      let b;
-      try { b = n.getBBox(); } catch (e) { return; }
-      const pad = 10;
-      if (p.x < b.x - pad || p.x > b.x + b.width + pad || p.y < b.y - pad || p.y > b.y + b.height + pad) return;
-      const a = (b.width + pad) * (b.height + pad);
-      if (a < area) { area = a; best = +n.getAttribute('data-i'); }
+  // The parts under the pointer, topmost first; locked parts let the pointer through
+  function partsAt(ev) {
+    const a = vels(), out = [];
+    document.elementsFromPoint(ev.clientX, ev.clientY).forEach((n) => {
+      const g = n.closest ? n.closest('[data-i]') : null, i = g && dzFace.contains(g) ? +g.getAttribute('data-i') : -1;
+      if (i >= 0 && a[i] && !a[i].lk && out.indexOf(i) < 0) out.push(i);
     });
+    return out;
+  }
+  // The part a click picks: the topmost it touches (Alt-click on the selected one picks the one underneath), else the
+  // nearest within a few pixels, as thin lines and the rims of arcs are hard to hit. Empty face starts a selection box.
+  function hitTest(ev) {
+    const a = vels(), under = partsAt(ev), pick = (n) => {
+      const g = n && n.closest ? n.closest('[data-i]') : null;
+      if (!g || !dzFace.contains(g)) return -1;
+      const i = +g.getAttribute('data-i');
+      return a[i] && !a[i].lk ? i : -1;
+    };
+    if (under.length) return ev.altKey && selSet.length === 1 && under.indexOf(sel) >= 0 ? under[(under.indexOf(sel) + 1) % under.length] : under[0];
+    for (let r = 3; r <= 9; r += 3) {
+      for (let k = 0; k < 8; k++) {
+        const i = pick(document.elementFromPoint(ev.clientX + r * Math.cos(k * Math.PI / 4), ev.clientY + r * Math.sin(k * Math.PI / 4)));
+        if (i >= 0) return i;
+      }
+    }
+    return -1;
+  }
+  // Smart guides: the moving parts' edges and middles snap to the face's centre and to the other parts'
+  function snapTargets(skip) {
+    const t = { x: [233], y: [233] };
+    vels().forEach((e, i) => {
+      if (skip.indexOf(i) >= 0 || e.hid) return;
+      const b = bboxOf(i);
+      if (!b) return;
+      t.x.push(b.x, b.x + b.width / 2, b.x + b.width); t.y.push(b.y, b.y + b.height / 2, b.y + b.height);
+    });
+    return t;
+  }
+  function snapAxis(vals, targets, tol) {
+    let best = null;
+    vals.forEach((v) => targets.forEach((tv) => { const d = tv - v; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d: d, v: tv }; }));
     return best;
   }
-  function snapC(v, axis) { if (Math.abs(v - 233) < 5) { guide[axis] = true; return 233; } return Math.round(v); }
-  // Resizing scales with the dot's distance from the box's far corner, so a part grows as its box would
-  function resizePart(e, e0, p, p0, far) {
-    if (e.t === 'rect' || e.t === 'graph') {
-      e.wd = clampK(e, 'wd', Math.round(get(e0, 'wd') + 2 * (p.x - p0.x)));
-      e.ht = clampK(e, 'ht', Math.round(get(e0, 'ht') + 2 * (p.y - p0.y)));
+  const q = (v) => (zoom >= 1.5 ? Math.round(v * 2) / 2 : Math.round(v));   // finer steps when zoomed in
+  // Move a part from where it was: a drag lands on whole steps, a nudge or an alignment moves it exactly
+  function moveBy(e, e0, dx, dy, exact) {
+    const r = exact ? (v) => v : q;
+    e.x = clampK(e, 'x', r(get(e0, 'x') + dx)); e.y = clampK(e, 'y', r(get(e0, 'y') + dy));
+    if (e.t === 'line') { e.x2 = clampK(e, 'x2', r(get(e0, 'x2') + dx)); e.y2 = clampK(e, 'y2', r(get(e0, 'y2') + dy)); }
+  }
+  // Scale a part about a point: kx and ky apart for boxes and graphs, else the same both ways
+  function scalePart(e, e0, an, kx, ky) {
+    const g0 = (k) => get(e0, k), uni = Math.sqrt(Math.abs(kx * ky));
+    e.x = clampK(e, 'x', an.x + (g0('x') - an.x) * kx); e.y = clampK(e, 'y', an.y + (g0('y') - an.y) * ky);
+    if (e.t === 'line') { e.x2 = clampK(e, 'x2', an.x + (g0('x2') - an.x) * kx); e.y2 = clampK(e, 'y2', an.y + (g0('y2') - an.y) * ky); return; }
+    if ((e.t === 'rect' || e.t === 'graph') && kx !== ky) {
+      e.wd = clampK(e, 'wd', g0('wd') * Math.abs(kx)); e.ht = clampK(e, 'ht', g0('ht') * Math.abs(ky));
       return;
     }
-    const c = far || { x: get(e0, 'x'), y: get(e0, 'y') }, k = Math.hypot(p.x - c.x, p.y - c.y) / Math.max(6, Math.hypot(p0.x - c.x, p0.y - c.y));
-    (SIZE_KEYS[e.t] || []).forEach((key) => { e[key] = clampK(e, key, Math.round(get(e0, key) * k)); });
+    (SIZE_KEYS[e.t] || []).forEach((k) => { const v = g0(k); if (v) e[k] = clampK(e, k, v * uni); });
   }
+  const unwrap = (a, ref) => a + 360 * Math.round((ref - a) / 360);
   stage.addEventListener('pointerdown', (ev) => {
-    if (!isCustom() || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    if ((ev.pointerType === 'mouse' && ev.button !== 0) || ev.target === typer) return;
     if (commitT) commit();
-    const p = toFace(ev), hk = ev.target.closest ? ev.target.closest('[data-h]') : null, had = sel >= 0;
-    if (hk && had) {
-      const b = bboxOf(sel);
-      drag = { kind: hk.getAttribute('data-h'), p0: p, e0: clone(els()[sel]), moved: false, far: b ? { x: b.x - 7, y: b.y - 7 } : null };
+    typerDone(true);
+    const p = toFace(ev), hk = ev.target.closest ? ev.target.closest('[data-h]') : null, add = ev.shiftKey || ev.ctrlKey || ev.metaKey || several;
+    const a = vels();
+    if (hk && selSet.length) {
+      const k = hk.getAttribute('data-h'), boxes = selSet.map(bboxOf), G = unionBox(boxes), e = a[sel];
+      drag = { kind: k, p0: p, e0: selSet.map((i) => clone(a[i])), G0: G, moved: false,
+        ang: k === 'as' ? get(e, 'a0') : k === 'ae' ? get(e, 'a0') + get(e, 'sw') : k === 'at' ? get(e, 'at') : 0 };
     } else {
-      const i = hitTest(ev, p);
-      if (i !== sel) select(i);
-      if (i < 0 || (ev.pointerType === 'touch' && !had)) return;   // a first tap only selects, so a finger can still scroll the page
-      drag = { kind: 'move', p0: p, e0: clone(els()[i]), moved: false };
+      const i = hitTest(ev);
+      if (i < 0) {
+        if (!add) select([]);
+        if (ev.pointerType === 'touch') return;               // a finger on empty face scrolls the page
+        marquee = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+        drag = { kind: 'marquee', base: add ? selSet.slice() : [], moved: false, p0: p };
+      } else if (add) { select(selSet.indexOf(i) >= 0 ? selSet.filter((x) => x !== i) : selSet.concat(i), i); return; }
+      else {
+        const had = selSet.indexOf(i) >= 0;
+        if (!had) select([i], i); else { sel = i; buildInspector(); renderLayers(); }
+        if (ev.pointerType === 'touch' && !had) return;         // a first tap only selects, so a finger can still scroll the page
+        const mv = selSet.filter((j) => !a[j].lk);
+        if (!mv.length) return;
+        drag = { kind: 'move', p0: p, idx: mv, e0: mv.map((j) => clone(a[j])), G0: unionBox(mv.map(bboxOf)), targets: snapTargets(mv), moved: false,
+          hit: i, inGroup: had && selSet.length > 1, retap: had && ev.pointerType === 'touch' };   // a click without a drag on one of several picks just that one
+      }
     }
     drag.id = ev.pointerId;
     try { stage.setPointerCapture(ev.pointerId); } catch (e) { /* the drag still works without capture */ }
   });
   stage.addEventListener('pointermove', (ev) => {
     if (!drag || ev.pointerId !== drag.id) return;
-    const e = els()[sel], e0 = drag.e0, p = toFace(ev);
+    const p = toFace(ev), u = ups();
     let dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
-    if (!e) return;
-    if (!drag.moved) { if (Math.hypot(dx, dy) < 3) return; drag.moved = true; remember(); }
-    guide.x = guide.y = false;
+    if (drag.kind === 'marquee') {
+      marquee.x1 = p.x; marquee.y1 = p.y;
+      const x0 = Math.min(marquee.x0, p.x), x1 = Math.max(marquee.x0, p.x), y0 = Math.min(marquee.y0, p.y), y1 = Math.max(marquee.y0, p.y);
+      const inside = vels().map((e, i) => i).filter((i) => { const e = vels()[i], b = bboxOf(i); return b && !e.lk && b.x < x1 && b.x + b.width > x0 && b.y < y1 && b.y + b.height > y0; });
+      selSet = uniq(drag.base.concat(inside).map(String)).map(Number).sort((m, n) => m - n);
+      sel = selSet.length ? selSet[selSet.length - 1] : -1;
+      drawOverlay();
+      return;
+    }
+    if (!drag.moved) { if (Math.hypot(dx, dy) < 3 * u) return; drag.moved = true; edit(); }
+    const a = els();
+    guides.length = 0;
     if (drag.kind === 'move') {
       if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
-      const nx = snapC(get(e0, 'x') + dx, 'x'), ny = snapC(get(e0, 'y') + dy, 'y');
-      e.x = clampK(e, 'x', nx); e.y = clampK(e, 'y', ny);
-      if (e.t === 'line') { e.x2 = clampK(e, 'x2', get(e0, 'x2') + nx - get(e0, 'x')); e.y2 = clampK(e, 'y2', get(e0, 'y2') + ny - get(e0, 'y')); }
-    } else if (drag.kind === 'a' || drag.kind === 'b') {
-      const kx = drag.kind === 'a' ? 'x' : 'x2', ky = drag.kind === 'a' ? 'y' : 'y2';
-      e[kx] = clampK(e, kx, snapC(p.x, 'x')); e[ky] = clampK(e, ky, snapC(p.y, 'y'));
-    } else resizePart(e, e0, p, drag.p0, drag.far);
+      if (!ev.altKey && drag.G0) {                             // Alt moves freely
+        const G = drag.G0, tol = 6 * u;
+        const sx = snapAxis([G.x + dx, G.x + G.width / 2 + dx, G.x + G.width + dx], drag.targets.x, tol);
+        const sy = snapAxis([G.y + dy, G.y + G.height / 2 + dy, G.y + G.height + dy], drag.targets.y, tol);
+        if (sx) { dx += sx.d; guides.push({ axis: 'x', v: sx.v }); }
+        if (sy) { dy += sy.d; guides.push({ axis: 'y', v: sy.v }); }
+      }
+      drag.idx.forEach((j, k) => moveBy(a[j], drag.e0[k], dx, dy));
+    } else if (drag.kind === 'la' || drag.kind === 'lb') {
+      const e = a[sel], kx = drag.kind === 'la' ? 'x' : 'x2', ky = drag.kind === 'la' ? 'y' : 'y2';
+      let x = p.x, y = p.y;
+      if (Math.abs(x - 233) < 6 * u) { x = 233; guides.push({ axis: 'x', v: 233 }); }
+      if (Math.abs(y - 233) < 6 * u) { y = 233; guides.push({ axis: 'y', v: 233 }); }
+      e[kx] = clampK(e, kx, q(x)); e[ky] = clampK(e, ky, q(y));
+    } else if (drag.kind === 'as' || drag.kind === 'ae' || drag.kind === 'at') {
+      // An end of an arc, a scale, a needle's sweep or the shift lights, or where curved text sits: the angle follows
+      // the pointer round without jumping at a full turn; Shift snaps it to 15°
+      const e = a[sel], e0 = drag.e0[0];
+      drag.ang = unwrap(Math.atan2(p.y - get(e0, 'y'), p.x - get(e0, 'x')) * 180 / Math.PI, drag.ang);
+      const ang = ev.shiftKey ? Math.round(drag.ang / 15) * 15 : Math.round(drag.ang);
+      if (drag.kind === 'at') e.at = clampK(e, 'at', ((ang % 360) + 540) % 360 - 180);
+      else if (drag.kind === 'as') { const end = get(e0, 'a0') + get(e0, 'sw'); e.a0 = clampK(e, 'a0', ang); e.sw = clampK(e, 'sw', end - ang); }
+      else e.sw = clampK(e, 'sw', ang - get(e0, 'a0'));
+    } else if (drag.G0) {                                      // a corner: scale about the opposite one
+      const G = drag.G0, k = drag.kind, an = { x: k.charAt(1) === 'l' ? G.x + G.width : G.x, y: k.charAt(0) === 't' ? G.y + G.height : G.y };
+      const c0 = { x: k.charAt(1) === 'l' ? G.x : G.x + G.width, y: k.charAt(0) === 't' ? G.y : G.y + G.height };
+      let kx = (p.x - an.x) / ((c0.x - an.x) || 1), ky = (p.y - an.y) / ((c0.y - an.y) || 1);
+      const lone = selSet.length === 1 ? drag.e0[0] : null, free = lone && (lone.t === 'rect' || lone.t === 'graph') && !get(lone, 'rot') && !ev.shiftKey;
+      if (!free) { const vx = c0.x - an.x, vy = c0.y - an.y; kx = ky = ((p.x - an.x) * vx + (p.y - an.y) * vy) / ((vx * vx + vy * vy) || 1); }
+      kx = Math.max(0.05, kx); ky = Math.max(0.05, ky);
+      selSet.forEach((j, n) => { if (!drag.e0[n].lk) scalePart(a[j], drag.e0[n], an, kx, ky); });
+    }
     paintDesign();
     fillInspector();
   });
   const endDrag = (ev) => {
     if (!drag || (ev && ev.pointerId !== drag.id)) return;
-    const moved = drag.moved;
-    drag = null; guide.x = guide.y = false;
-    if (moved) commit(); else drawOverlay();
+    const d = drag;
+    drag = null; guides.length = 0;
+    if (d.kind === 'marquee') { marquee = null; select(selSet, sel); return; }
+    if (d.moved) commit();
+    else if (d.inGroup) select([d.hit], d.hit);
+    else if (d.retap) typeInto(d.hit);                         // on a phone, tapping a picked text types into it
+    else drawOverlay();
   };
   stage.addEventListener('pointerup', endDrag);
   stage.addEventListener('pointercancel', endDrag);
-  stage.addEventListener('dblclick', () => { const e = els()[sel]; if (e && e.t === 'text' && $('dz-s')) { $('dz-s').focus(); $('dz-s').select(); } });
+  // A double-click types into a text, even one under other parts
+  stage.addEventListener('dblclick', (ev) => {
+    const t = partsAt(ev).filter((i) => vels()[i].t === 'text' || vels()[i].t === 'ctext'), i = t.length ? t[0] : hitTest(ev);
+    if (i >= 0) { select([i], i); typeInto(i); }
+  });
+  stage.addEventListener('wheel', (ev) => {
+    if (!(ev.ctrlKey || ev.metaKey)) return;                   // Ctrl and the wheel zoom the canvas, as in drawing apps
+    ev.preventDefault();
+    setZoom(zoom * (ev.deltaY < 0 ? 1.25 : 0.8), ev);
+  }, { passive: false });
+  function setZoom(z, at) {
+    const old = zoom, r = canvasBox.getBoundingClientRect();
+    zoom = Math.max(1, Math.min(3, Math.round(z * 4) / 4));
+    if (zoom === old) return;
+    const ax = at ? at.clientX - r.left : r.width / 2, ay = at ? at.clientY - r.top : r.height / 2;
+    const fx = (canvasBox.scrollLeft + ax) / old, fy = (canvasBox.scrollTop + ay) / old;
+    stage.style.width = zoom * 100 + '%';
+    canvasBox.scrollLeft = fx * zoom - ax; canvasBox.scrollTop = fy * zoom - ay;
+    edTools(); drawOverlay();
+  }
+  $('edZoomIn').addEventListener('click', () => setZoom(zoom + 0.5));
+  if (window.matchMedia && matchMedia('(pointer: coarse)').matches) {
+    $('dzHelp').textContent = 'Tap a part to pick it, then drag it, or drag a corner to resize it. Tap a picked text to type into it. Turn on Pick several to change more than one part at once.';
+  }
+  // Pick several: taps and clicks add parts to the selection or take them out, as Shift does (phones have no Shift)
+  let several = false;
+  $('edSeveral').addEventListener('click', () => { several = !several; $('edSeveral').setAttribute('aria-pressed', String(several)); });
+  $('edZoomOut').addEventListener('click', () => setZoom(zoom - 0.5));
+
+  // ----- Typing straight onto the face: double-click a text, or press Enter with it selected -----
+  function typeInto(i) {
+    const e = vels()[i];
+    if (!e || (e.t !== 'text' && e.t !== 'ctext') || e.lk) return;
+    const b = bboxOf(i) || { x: get(e, 'x') - 60, y: get(e, 'y') - 24, width: 120, height: 30 }, r = stage.getBoundingClientRect(), k = r.width / 466;
+    const w = Math.max(140, b.width * k + 24);
+    typer.style.left = Math.max(0, (b.x + b.width / 2) * k - w / 2) + 'px';
+    typer.style.top = Math.max(0, (b.y + b.height / 2) * k - 20) + 'px';
+    typer.style.width = w + 'px';
+    typer.maxLength = spec(e).s[1];
+    typer.value = get(e, 's');
+    typer.dataset.i = i;
+    typer.dataset.was = typer.value;
+    typer.hidden = false;
+    typer.focus(); typer.select();
+  }
+  // Done typing: keep the text (or put back what was there), on the part being typed into
+  function typerDone(keep) {
+    if (typer.hidden) return;
+    const i = +typer.dataset.i, v = keep ? typer.value.trim() : typer.dataset.was;
+    typer.hidden = true;
+    setMany([i], 's', v || null);
+  }
+  typer.addEventListener('input', () => setMany([+typer.dataset.i], 's', typer.value, true));
+  typer.addEventListener('keydown', (ev) => {
+    ev.stopPropagation();
+    if (ev.key !== 'Enter' && ev.key !== 'Escape') return;
+    ev.preventDefault();
+    typerDone(ev.key === 'Enter');
+    stage.focus({ preventScroll: true });
+  });
+  typer.addEventListener('blur', () => typerDone(true));
+
+  // ----- Keys: on the canvas, and in the parts list -----
   function keys(ev) {
     const mod = ev.ctrlKey || ev.metaKey, k = ev.key;
+    if (ev.target && ev.target.matches && ev.target.matches('input, select, textarea')) return;
     if (mod && (k === 'z' || k === 'Z')) { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
     if (mod && (k === 'y' || k === 'Y')) { ev.preventDefault(); redo(); return; }
-    if (sel < 0) return;
-    if (ev.currentTarget !== stage && (!document.activeElement || document.activeElement.id !== 'dzL' + sel)) return;   // in the list, keys act on the selected row
-    if (mod && (k === 'd' || k === 'D')) { ev.preventDefault(); dupPart(); return; }
-    if (k === 'Delete' || (k === 'Backspace' && ev.currentTarget === stage)) { ev.preventDefault(); delPart(); return; }
-    if (ev.currentTarget !== stage) return;
-    const st = ev.shiftKey ? 10 : 1, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[k];
-    if (mv) {
+    if (mod && (k === 'a' || k === 'A')) { ev.preventDefault(); selectAll(); return; }
+    if (mod && (k === 'v' || k === 'V')) { ev.preventDefault(); pasteParts(); return; }
+    if (!selSet.length) return;
+    if (mod && (k === 'c' || k === 'C')) { ev.preventDefault(); copyParts(); return; }
+    if (mod && (k === 'x' || k === 'X')) { ev.preventDefault(); copyParts(); delParts(true); return; }
+    if (mod && (k === 'd' || k === 'D')) { ev.preventDefault(); dupParts(); return; }
+    if (mod && k === ']') { ev.preventDefault(); orderParts(ev.shiftKey ? 'top' : 1); return; }
+    if (mod && k === '[') { ev.preventDefault(); orderParts(ev.shiftKey ? 'bottom' : -1); return; }
+    if (k === 'Delete' || k === 'Backspace') { ev.preventDefault(); delParts(); return; }
+    if (k === 'Escape') { select([]); return; }
+    if (k === 'Enter' && ev.currentTarget === stage && selSet.length === 1) { ev.preventDefault(); typeInto(sel); return; }
+    const st = ev.shiftKey ? 10 : zoom >= 1.5 ? 0.5 : 1, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[k];
+    if (mv && ev.currentTarget === stage) {
       ev.preventDefault();
-      remember('nudge' + sel);
-      const e = els()[sel];
-      e.x = clampK(e, 'x', get(e, 'x') + mv[0]); e.y = clampK(e, 'y', get(e, 'y') + mv[1]);
-      if (e.t === 'line') { e.x2 = clampK(e, 'x2', get(e, 'x2') + mv[0]); e.y2 = clampK(e, 'y2', get(e, 'y2') + mv[1]); }
+      const idx = selSet.filter((i) => !vels()[i].lk);
+      if (!idx.length) return;
+      edit('nudge' + idx.join('.'));
+      const a = els();
+      idx.forEach((i) => moveBy(a[i], clone(a[i]), mv[0], mv[1], true));
       paintDesign(); fillInspector(); commitSoon();
-    } else if (k === 'Escape') select(-1);
+    }
   }
   stage.addEventListener('keydown', keys);
   $('dzLayers').addEventListener('keydown', keys);
 
-  // Adding, copying, ordering and removing parts
+  // ----- Adding, copying, ordering, aligning and removing parts -----
+  const firstValues = () => { const ids = (face.slots || []).filter((id) => { const m = metric(id); return m && !m.kind; }); return ids.length ? ids : ['spd', 'rpm']; };
   function addPart(t) {
-    if (els().length >= F.MAX_ELS) { say('A face holds up to ' + F.MAX_ELS + ' parts.', 'bad'); return; }
-    remember();
-    const e = Object.assign({ t: t }, NEW_PART[t] || {}), first = (face.slots || []).find((id) => id) || 'spd';
-    if (EL[t].id) e.id = first;
-    if (t === 'lamp') e.ic = 'warn';
-    face.els.push(e);
-    sel = face.els.length - 1;
+    if (vels().length >= F.MAX_ELS) { say('A face holds up to ' + F.MAX_ELS + ' parts.', 'bad'); return; }
+    edit();
+    const e = Object.assign({ t: t }, NEW_PART[t] || {}), v = firstValues();
+    if (EL[t].id) e.id = v[0];                                 // a scale numbered from it, an icon coloured by it
+    if (t === 'mate') e.id2 = v[1] || v[0];
+    els().push(e);
+    selSet = [els().length - 1]; sel = selSet[0];
+    $('edAdd').hidden = true; $('edAddBtn').setAttribute('aria-expanded', 'false');
     commit();
-  }
-  function dupPart() {
-    const e = els()[sel];
-    if (!e || els().length >= F.MAX_ELS) return;
-    remember();
-    const c = clone(e);
-    c.x = get(e, 'x') + 14; c.y = get(e, 'y') + 14;
-    if (e.t === 'line') { c.x2 = get(e, 'x2') + 14; c.y2 = get(e, 'y2') + 14; }
-    face.els.splice(sel + 1, 0, c);
-    sel++;
-    commit();
-  }
-  function movePart(d) {
-    const a = els(), j = sel + d;
-    if (sel < 0 || j < 0 || j >= a.length) return;
-    remember();
-    const t = a[sel]; a[sel] = a[j]; a[j] = t; sel = j;
-    commit();
-  }
-  function delPart() {
-    const e = els()[sel];
-    if (!e) return;
-    remember();
-    face.els.splice(sel, 1);
-    sel = -1;
-    commit();
-    say('Deleted the ' + PART[e.t].toLowerCase() + '.', '', { label: 'Undo', fn: undo });
     stage.focus({ preventScroll: true });
   }
-  Object.keys(PART).forEach((t) => $('dzAdd').append(h('button', { type: 'button', onclick: () => addPart(t) }, [glyph(t), h('span', { text: PART[t] })])));
-  $('dzUndo').addEventListener('click', undo);
-  $('dzRedo').addEventListener('click', redo);
-  $('dzDup').addEventListener('click', dupPart);
-  $('dzUp').addEventListener('click', () => movePart(1));
-  $('dzDown').addEventListener('click', () => movePart(-1));
-  $('dzDel').addEventListener('click', delPart);
-  $('dzClear').addEventListener('click', () => {
-    if (!els().length) return;
-    remember(); face.els = []; sel = -1; commit();
-    say('Cleared the face.', '', { label: 'Undo', fn: undo });
+  function copyParts() {
+    partClip = selSet.map((i) => clone(vels()[i]));
+    pasteN = 0;
+    store.set('clip', partClip);
+    say(partClip.length === 1 ? 'Copied the ' + PART[partClip[0].t].toLowerCase() + '.' : 'Copied ' + partClip.length + ' parts.');
+  }
+  function placeCopies(list, off) {
+    return list.map((e) => {
+      const c = clone(e);
+      delete c.lk; delete c.hid;
+      c.x = get(e, 'x') + off; c.y = get(e, 'y') + off;
+      if (e.t === 'line') { c.x2 = get(e, 'x2') + off; c.y2 = get(e, 'y2') + off; }
+      return c;
+    });
+  }
+  function pasteParts() {
+    const c = partClip || store.get('clip', null);
+    if (!Array.isArray(c) || !c.length) return;
+    if (vels().length + c.length > F.MAX_ELS) { say('A face holds up to ' + F.MAX_ELS + ' parts.', 'bad'); return; }
+    edit();
+    pasteN++;
+    const a = els(), start = a.length;
+    placeCopies(c, 14 * pasteN).forEach((e) => a.push(e));
+    selSet = a.map((e, i) => i).filter((i) => i >= start); sel = selSet[selSet.length - 1];
+    commit();
+  }
+  function dupParts() {
+    if (!selSet.length || vels().length + selSet.length > F.MAX_ELS) return;
+    edit();
+    const a = els(), top = selSet[selSet.length - 1], copies = placeCopies(selSet.map((i) => a[i]), 14);
+    a.splice.apply(a, [top + 1, 0].concat(copies));
+    selSet = copies.map((c, n) => top + 1 + n); sel = selSet[selSet.length - 1];
+    commit();
+  }
+  // Forward (1) or back (-1) one step, or all the way to the top or the bottom, keeping the selection's own order
+  function orderParts(d) {
+    if (!selSet.length) return;
+    edit();
+    const a = els(), picked = selSet.map((i) => a[i]);
+    if (d === 'top' || d === 'bottom') {
+      const rest = a.filter((e, i) => selSet.indexOf(i) < 0);
+      face.els = d === 'top' ? rest.concat(picked) : picked.concat(rest);
+    } else {
+      const order = d > 0 ? selSet.slice().reverse() : selSet.slice();
+      order.forEach((i) => { const j = i + d; if (j < 0 || j >= a.length || selSet.indexOf(j) >= 0) return; const t = a[i]; a[i] = a[j]; a[j] = t; });
+    }
+    selSet = picked.map((e) => face.els.indexOf(e)).sort((m, n) => m - n); sel = selSet[selSet.length - 1];
+    commit();
+  }
+  function delParts(cut) {
+    if (!selSet.length) return;
+    edit();
+    const n = selSet.length, first = els()[selSet[0]];
+    face.els = els().filter((e, i) => selSet.indexOf(i) < 0);
+    selSet = []; sel = -1;
+    commit();
+    say((cut ? 'Cut ' : 'Deleted ') + (n === 1 ? 'the ' + PART[first.t].toLowerCase() : n + ' parts') + '.', '', { label: 'Undo', fn: undo });
+    stage.focus({ preventScroll: true });
+  }
+  // Align: one part on the face's centre lines; several to each other; three or more spaced evenly
+  const ALIGNS = [['left', 'Align left edges', 2], ['hcentre', 'Centre across', 1], ['right', 'Align right edges', 2], ['top', 'Align tops', 2],
+    ['vcentre', 'Centre up and down', 1], ['bottom', 'Align bottoms', 2], ['hdist', 'Space evenly across', 3], ['vdist', 'Space evenly up and down', 3]];
+  function alignParts(how) {
+    const idx = selSet.filter((i) => !vels()[i].lk), bs = idx.map(bboxOf);
+    if (!idx.length || bs.some((b) => !b)) return;
+    const G = idx.length === 1 ? { x: 0, y: 0, width: 466, height: 466 } : unionBox(bs);
+    edit();
+    const a = els(), order = idx.map((i, n) => n);
+    const moveTo = (n, dx, dy) => moveBy(a[idx[n]], clone(a[idx[n]]), dx, dy, true);
+    if (how === 'hdist' || how === 'vdist') {
+      const hz = how === 'hdist', c = (b) => (hz ? b.x + b.width / 2 : b.y + b.height / 2);
+      order.sort((m, n) => c(bs[m]) - c(bs[n]));
+      const c0 = c(bs[order[0]]), c1 = c(bs[order[order.length - 1]]);
+      order.forEach((n, k) => { const d = c0 + (c1 - c0) * k / (order.length - 1) - c(bs[n]); moveTo(n, hz ? d : 0, hz ? 0 : d); });
+    } else {
+      bs.forEach((b, n) => {
+        const dx = how === 'left' ? G.x - b.x : how === 'right' ? G.x + G.width - b.x - b.width : how === 'hcentre' ? G.x + G.width / 2 - b.x - b.width / 2 : 0;
+        const dy = how === 'top' ? G.y - b.y : how === 'bottom' ? G.y + G.height - b.y - b.height : how === 'vcentre' ? G.y + G.height / 2 - b.y - b.height / 2 : 0;
+        moveTo(n, dx, dy);
+      });
+    }
+    commit();
+  }
+  // The toolbar
+  ADD.forEach((grp) => {
+    const row = h('div', { class: 'ed-addrow' });
+    grp[1].forEach((t) => row.append(h('button', { type: 'button', onclick: () => addPart(t) }, [glyph(t), h('span', { text: PART[t] })])));
+    $('edAdd').append(h('div', { class: 'ed-addgrp', role: 'group', 'aria-label': grp[0] }, [h('h4', { text: grp[0] }), row]));
   });
-  $('dzBg').addEventListener('input', (ev) => { remember('bg'); face.bg = ev.target.value.toUpperCase(); paintDesign(); });
-  $('dzBg').addEventListener('change', commit);
-  $('dzBgReset').addEventListener('click', () => { if (!face.bg) return; remember(); delete face.bg; commit(); });
+  ALIGNS.forEach((x) => $('edAlign').append(h('button', { type: 'button', 'data-need': x[2], title: x[1], 'aria-label': x[1], onclick: () => { alignParts(x[0]); closeMenus(); } }, [glyph(null, UI[x[0]])])));
+  const MENUS = [['edAdd', 'edAddBtn'], ['edAlign', 'edAlignBtn']];
+  function closeMenus(but) { MENUS.forEach((x) => { if (x[0] === but) return; $(x[0]).hidden = true; $(x[1]).setAttribute('aria-expanded', 'false'); }); }
+  function toggleMenu(btn, box) {
+    const open = box.hidden;
+    closeMenus(box.id);
+    box.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+    if (open) { const f = box.querySelector('button:not(:disabled)'); if (f) f.focus(); }
+  }
+  $('edAddBtn').addEventListener('click', () => toggleMenu($('edAddBtn'), $('edAdd')));
+  $('edAlignBtn').addEventListener('click', () => toggleMenu($('edAlignBtn'), $('edAlign')));
+  MENUS.forEach((x) => $(x[0]).addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { closeMenus(); $(x[1]).focus(); } }));
+  document.addEventListener('pointerdown', (ev) => {               // a click anywhere else closes an open menu
+    MENUS.forEach((x) => { if (!$(x[0]).hidden && !$(x[0]).contains(ev.target) && !$(x[1]).contains(ev.target)) { $(x[0]).hidden = true; $(x[1]).setAttribute('aria-expanded', 'false'); } });
+  });
+  [['edAddBtn', UI.add], ['edUndo', UI.undo], ['edRedo', UI.redo], ['edDup', UI.dup], ['edDel', UI.del], ['edAlignBtn', UI.align], ['edFwd', UI.fwd], ['edBack', UI.back],
+    ['edZoomOut', UI.minus], ['edZoomIn', UI.add]].forEach((x) => $(x[0]).prepend(glyph(null, x[1])));
+  $('edUndo').addEventListener('click', undo);
+  $('edRedo').addEventListener('click', redo);
+  $('edDup').addEventListener('click', dupParts);
+  $('edDel').addEventListener('click', () => delParts());
+  $('edFwd').addEventListener('click', () => orderParts(1));
+  $('edBack').addEventListener('click', () => orderParts(-1));
 
-  // The parts list, top first
+  // ----- The parts list, top first: pick (Shift or Ctrl adds), hide, lock, drag to reorder -----
   function partDetail(e) {
     const g = (k) => get(e, k);
+    let d;
     switch (e.t) {
-      case 'text': return '“' + g('s') + '”';
-      case 'label': return nameOf(g('id')) + ', ' + (ENUM.what.find((w) => w[0] === g('what')) || ['', ''])[1].toLowerCase();
-      case 'icon': return ICON_NAMES[g('ic')] + (g('id') ? ', ' + nameOf(g('id')) : '');
-      case 'ticks': return g('id') ? nameOf(g('id')) : g('n') + ' marks';
-      case 'compass': return g('st') === 'ball' ? 'Floating ball' : 'Ring round the edge';
-      case 'circle': return 'Radius ' + g('r');
-      case 'rect': return g('wd') + ' × ' + g('ht');
-      case 'line': return 'Length ' + Math.round(Math.hypot(g('x2') - g('x'), g('y2') - g('y')));
-      default: return nameOf(g('id'));
+      case 'text': case 'ctext': d = '“' + g('s') + '”'; break;
+      case 'label': d = nameOf(g('id')) + ', ' + (ENUM.what.find((w) => w[0] === g('what')) || ['', ''])[1].toLowerCase(); break;
+      case 'value': d = nameOf(g('id')) + (g('id') === 'hdg' && g('hd') !== 'no' ? ', ' + (ENUM.hd.find((w) => w[0] === g('hd')) || ['', ''])[1].toLowerCase() : ''); break;
+      case 'clock': d = (ENUM.fmt.find((w) => w[0] === g('fmt')) || ['', ''])[1]; break;
+      case 'icon': d = ICON_NAMES[g('ic')] + (g('id') ? ', ' + nameOf(g('id')) : ''); break;
+      case 'ticks': d = g('id') ? nameOf(g('id')) : g('n') + ' marks'; break;
+      case 'compass': d = g('st') === 'ball' ? 'Floating ball' : 'Ring round the edge'; break;
+      case 'circle': d = 'Radius ' + g('r'); break;
+      case 'rect': d = g('wd') + ' × ' + g('ht'); break;
+      case 'line': d = 'Length ' + Math.round(Math.hypot(g('x2') - g('x'), g('y2') - g('y'))); break;
+      case 'mate': d = nameOf(g('id')) + ' and ' + nameOf(g('id2')); break;
+      case 'tilt': d = g('st') === 'roll' ? 'Roll' : 'Pitch'; break;
+      case 'shift': d = g('n') + ' lights'; break;
+      case 'timer': d = '0–100 and ¼ mile'; break;
+      default: d = nameOf(g('id'));
     }
+    return e.when ? d + ', ' + WHEN_SHORT[e.when] : d;
+  }
+  function pickLayer(i, ev) {
+    if (several || (ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey))) select(selSet.indexOf(i) >= 0 ? selSet.filter((x) => x !== i) : selSet.concat(i), i);
+    else select([i], i);
+  }
+  function toggleFlag(i, k) {
+    edit();
+    const e = els()[i];
+    if (e[k]) delete e[k]; else e[k] = true;
+    if (k === 'hid' && e.hid) { selSet = selSet.filter((x) => x !== i); }
+    commit();
   }
   function renderLayers() {
-    const ol = $('dzLayers'), a = els(), act = document.activeElement, had = act && ol.contains(act) ? act.id : '';
+    const ol = $('dzLayers'), a = vels(), act = document.activeElement, had = act && ol.contains(act) ? act.id : '';
     ol.textContent = '';
     $('dzCount').textContent = a.length + (a.length === 1 ? ' part' : ' parts') + (a.length >= F.MAX_ELS ? ', the most a face holds' : '');
     if (!a.length) ol.append(h('li', { class: 'none', text: 'Nothing on the face yet. Add a part to start.' }));
     for (let i = a.length - 1; i >= 0; i--) {
-      ol.append(h('li', null, [h('button', { type: 'button', id: 'dzL' + i, 'aria-pressed': String(i === sel), onclick: () => select(i) },
-        [glyph(a[i].t), h('span', { class: 'n', text: PART[a[i].t] }), h('span', { class: 'd', text: partDetail(a[i]) })])]));
+      const e = a[i], on = selSet.indexOf(i) >= 0, nm = PART[e.t];
+      ol.append(h('li', { class: 'ly' + (on ? ' on' : '') + (e.hid ? ' is-hid' : '') + (e.lk ? ' is-lk' : ''), 'data-i': i }, [
+        h('span', { class: 'grip', title: 'Drag to move it up or down', 'aria-hidden': 'true' }, [glyph(null, UI.grip)]),
+        h('button', { type: 'button', class: 'pick', id: 'dzL' + i, 'aria-pressed': String(on), onclick: (ev) => pickLayer(i, ev) },
+          [glyph(e.t), h('span', { class: 'n', text: nm }), h('span', { class: 'd', text: partDetail(e) })]),
+        h('button', { type: 'button', class: 'ico', id: 'dzH' + i, 'aria-pressed': String(!!e.hid), 'aria-label': 'Hide the ' + nm.toLowerCase(), title: e.hid ? 'Hidden: show it' : 'Hide it', onclick: () => toggleFlag(i, 'hid') }, [glyph(null, e.hid ? UI.eyeOff : UI.eye)]),
+        h('button', { type: 'button', class: 'ico', id: 'dzK' + i, 'aria-pressed': String(!!e.lk), 'aria-label': 'Lock the ' + nm.toLowerCase(), title: e.lk ? 'Locked: unlock it' : 'Lock it', onclick: () => toggleFlag(i, 'lk') }, [glyph(null, e.lk ? UI.lock : UI.unlock)])
+      ]));
     }
     if (had && $(had)) $(had).focus({ preventScroll: true });
     const on = sel >= 0 ? $('dzL' + sel) : null;
-    if (on) {
+    if (on && !drag) {
       const li = on.parentNode;
       if (li.offsetTop < ol.scrollTop) ol.scrollTop = li.offsetTop;
       else if (li.offsetTop + li.offsetHeight > ol.scrollTop + ol.clientHeight) ol.scrollTop = li.offsetTop + li.offsetHeight - ol.clientHeight;
     }
   }
+  // Drag a row by its grip to move the part up or down the stack
+  let lyDrag = null;
+  $('dzLayers').addEventListener('pointerdown', (ev) => {
+    const g = ev.target.closest('.grip');
+    if (!g) return;
+    ev.preventDefault();
+    const li = g.closest('li');
+    lyDrag = { from: +li.getAttribute('data-i'), id: ev.pointerId, to: null };
+    li.classList.add('lifting');
+    try { $('dzLayers').setPointerCapture(ev.pointerId); } catch (e) { /* fine without */ }
+  });
+  $('dzLayers').addEventListener('pointermove', (ev) => {
+    if (!lyDrag || ev.pointerId !== lyDrag.id) return;
+    const rows = Array.from($('dzLayers').querySelectorAll('li.ly'));
+    rows.forEach((r) => r.classList.remove('drop-above', 'drop-below'));
+    let best = null;
+    rows.forEach((r) => { const b = r.getBoundingClientRect(); if (ev.clientY >= b.top && ev.clientY < b.bottom) best = { r: r, above: ev.clientY < b.top + b.height / 2 }; });
+    if (!best && rows.length) { const b0 = rows[0].getBoundingClientRect(); best = ev.clientY < b0.top ? { r: rows[0], above: true } : { r: rows[rows.length - 1], above: false }; }
+    if (!best) return;
+    best.r.classList.add(best.above ? 'drop-above' : 'drop-below');
+    const j = +best.r.getAttribute('data-i');
+    lyDrag.to = best.above ? j + 1 : j;                        // rows run top first, so above a row is after it in the stack
+  });
+  const lyEnd = (ev) => {
+    if (!lyDrag || ev.pointerId !== lyDrag.id) return;
+    const d = lyDrag;
+    lyDrag = null;
+    document.querySelectorAll('#dzLayers li').forEach((r) => r.classList.remove('drop-above', 'drop-below', 'lifting'));
+    if (d.to == null) return;
+    const to = d.from < d.to ? d.to - 1 : d.to;
+    if (to === d.from) return;
+    edit();
+    const a = els(), e = a.splice(d.from, 1)[0];
+    a.splice(to, 0, e);
+    selSet = [to]; sel = to;
+    commit();
+  };
+  $('dzLayers').addEventListener('pointerup', lyEnd);
+  $('dzLayers').addEventListener('pointercancel', lyEnd);
 
-  // The selected part's settings
-  function setPart(k, v, live) {
-    const e = els()[sel];
-    if (!e) return;
-    remember('f' + sel + k);
-    if (v == null || v === '') delete e[k]; else e[k] = v;
+  // ----- The inspector: the selected part's settings, what several parts share, or the face's own -----
+  function setMany(idx, k, v, live) {
+    edit('f' + idx.join('.') + k);
+    const a = els();
+    idx.forEach((i) => { const e = a[i]; if (!e || !spec(e)[k]) return; if (v == null || v === '') delete e[k]; else e[k] = v; });
     if (live) paintDesign(); else commit();
   }
+  const setPart = (k, v, live) => setMany([sel], k, v, live);
   function hiddenField(e, k) {
     const g = (x) => get(e, x);
     if (e.t === 'ticks') {
@@ -877,15 +1261,20 @@
       if ((k === 'n' || k === 'maj') && g('auto') && g('id')) return true;
       if ((k === 'nfs' || k === 'nr') && !(g('nums') && g('id'))) return true;
     }
+    if (e.t === 'value') {
+      if (k === 'hd' && g('id') !== 'hdg') return true;
+      if ((k === 'u' || k === 'deg' || k === 'fit') && g('id') === 'hdg' && g('hd') !== 'no') return true;
+    }
+    if ((e.t === 'arc' || e.t === 'bar') && k === 'gap' && g('seg') < 2) return true;
     if ((e.t === 'arc' || e.t === 'bar') && k === 'tc' && !g('tr')) return true;
     return e.t === 'icon' && k === 'al' && !g('id');
   }
-  function colourField(k, v, label) {
-    const pal = PALS[face.palette] || PALS.ink, own = typeof v === 'string' && v.charAt(0) === '#', row = h('div', { class: 'sws' });
-    F.COLOURS.forEach((c) => row.append(h('button', { type: 'button', class: 'sw', style: 'background:' + pal[c], title: ROLE[c], 'aria-label': ROLE[c], 'aria-pressed': String(v === c), onclick: () => setPart(k, c) })));
+  function colourField(k, v, label, set) {
+    const pal = FACE.palette(face), own = typeof v === 'string' && v.charAt(0) === '#', row = h('div', { class: 'sws' });
+    F.COLOURS.concat('bg').forEach((c) => row.append(h('button', { type: 'button', class: 'sw' + (c === 'bg' ? ' bgsw' : ''), style: 'background:' + (c === 'bg' ? face.bg || '#000000' : pal[c]), title: ROLE[c], 'aria-label': ROLE[c], 'aria-pressed': String(v === c), onclick: () => set(c) })));
     const pick = h('input', { type: 'color', id: 'dz-' + k, value: own ? v.toLowerCase() : '#ffffff', 'aria-label': label + ', your own colour' });
-    pick.addEventListener('input', () => setPart(k, pick.value.toUpperCase(), true));
-    pick.addEventListener('change', () => setPart(k, pick.value.toUpperCase()));
+    pick.addEventListener('input', () => set(pick.value.toUpperCase(), true));
+    pick.addEventListener('change', () => set(pick.value.toUpperCase()));
     row.append(h('label', { class: 'sw own' + (own ? ' on' : ''), title: 'Your own colour', style: own ? 'background:' + v : null }, [pick]));
     return h('div', { class: 'dz-c wide', role: 'group', 'aria-label': label }, [h('span', { text: label }), row]);
   }
@@ -895,22 +1284,23 @@
       [glyph(null, ic === 'none' ? '<circle cx="12" cy="12" r="8" opacity=".5"/><path d="M6.5 17.5 L17.5 6.5" opacity=".5"/>' : '<path d="' + (FACE.icons[ic] || '') + '"/>')])));
     return h('div', { class: 'dz-i wide', role: 'group', 'aria-label': label }, [h('span', { text: label }), row]);
   }
+  function numField(e, k, label, set) {
+    const s = spec(e)[k], v = get(e, k), id = 'dz-' + k, step = (STEP_BY[e.t] && STEP_BY[e.t][k]) || STEP[k] || 1;
+    const num = h('input', { type: 'number', id: id, 'data-k': k, min: s[1], max: s[2], step: step, value: v, inputmode: 'decimal' });
+    const rng = h('input', { type: 'range', 'data-k': k, min: s[1], max: s[2], step: step, value: v, tabindex: '-1', 'aria-hidden': 'true' });
+    num.addEventListener('input', () => { const n = parseFloat(num.value); if (isFinite(n)) { rng.value = n; set(n, true); } });
+    num.addEventListener('change', () => { const n = parseFloat(num.value); set(isFinite(n) ? n : null); });
+    rng.addEventListener('input', () => { num.value = rng.value; set(+rng.value, true); });
+    rng.addEventListener('change', () => set(+rng.value));
+    return h('div', { class: 'dz-f' }, [h('label', { for: id, text: label }), num, rng]);
+  }
   function field(e, k) {
     const s = spec(e)[k];
     if (!s || hiddenField(e, k)) return null;
-    const v = get(e, k), id = 'dz-' + k, label = (LABEL_BY[e.t] && LABEL_BY[e.t][k]) || LABEL[k] || k;
-    if (s[0] === 'n') {
-      const step = STEP[k] || 1;
-      const num = h('input', { type: 'number', id: id, 'data-k': k, min: s[1], max: s[2], step: step, value: v, inputmode: 'decimal' });
-      const rng = h('input', { type: 'range', 'data-k': k, min: s[1], max: s[2], step: step, value: v, tabindex: '-1', 'aria-hidden': 'true' });
-      num.addEventListener('input', () => { const n = parseFloat(num.value); if (isFinite(n)) { rng.value = n; setPart(k, n, true); } });
-      num.addEventListener('change', () => { const n = parseFloat(num.value); setPart(k, isFinite(n) ? n : null); });
-      rng.addEventListener('input', () => { num.value = rng.value; setPart(k, +rng.value, true); });
-      rng.addEventListener('change', () => setPart(k, +rng.value));
-      return h('div', { class: 'dz-f' }, [h('label', { for: id, text: label }), num, rng]);
-    }
+    const v = get(e, k), id = 'dz-' + k, label = (LABEL_BY[e.t] && LABEL_BY[e.t][k]) || LABEL[k] || k, set = (x, live) => setPart(k, x, live);
+    if (s[0] === 'n') return numField(e, k, label, set);
     if (s[0] === 'b') return h('label', { class: 'dz-k' }, [h('input', { type: 'checkbox', id: id, checked: !!v, onchange: (ev) => setPart(k, ev.target.checked) }), label]);
-    if (s[0] === 'c') return colourField(k, v, label);
+    if (s[0] === 'c') return colourField(k, v, label, set);
     if (k === 'ic') return iconField(e, k, v, label);
     if (s[0] === 's') {
       const inp = h('input', { type: 'text', id: id, maxlength: s[1], value: v, autocomplete: 'off', spellcheck: 'false' });
@@ -923,23 +1313,78 @@
       valueOptions(menu, v, s[0] === 'ido');
       return h('label', { class: 'dz-e' }, [h('span', { text: label }), menu]);
     }
-    const opts = ENUM[k] || s[1].map((x) => [x, String(x)]);
+    const opts = (ENUM_BY[e.t] && ENUM_BY[e.t][k]) || ENUM[k] || s[1].map((x) => [x, String(x)]);
     const menu = h('select', { id: id, onchange: (ev) => { const o = opts.find((x) => String(x[0]) === ev.target.value); setPart(k, o ? o[0] : null); } });
     opts.forEach((o) => menu.append(h('option', { value: String(o[0]), text: o[1], selected: o[0] === v })));
     return h('label', { class: 'dz-e' }, [h('span', { text: label }), menu]);
   }
+  // When a part shows: always, or only while a value is on, off, warning or in alarm (a REGEN badge, a cold warning)
+  function showsFields(e, idx) {
+    const w = get(e, 'when') || 'always', box = h('div', { class: 'ed-shows wide' }), own = !!(spec(e).id && e.id);
+    const whenSel = h('select', { id: 'dz-when', onchange: (ev) => {
+      const v = ev.target.value;
+      edit();
+      idx.forEach((i) => {
+        const x = els()[i];
+        if (v === 'always') { delete x.when; delete x.wid; return; }
+        x.when = v;
+        if (!x.wid && !(spec(x).id && x.id)) x.wid = v === 'on' || v === 'off' ? 'regen' : firstValues()[0];
+      });
+      commit();
+    } });
+    ENUM.when.forEach((o) => whenSel.append(h('option', { value: o[0], text: o[1], selected: o[0] === w })));
+    box.append(h('label', { class: 'dz-e' }, [h('span', { text: 'Shows' }), whenSel]));
+    if (w !== 'always') {
+      const menu = h('select', { id: 'dz-wid', onchange: (ev) => setMany(idx, 'wid', ev.target.value || null) });
+      valueOptions(menu, get(e, 'wid') || '', own);
+      if (own) menu.options[0].text = 'Its own value, ' + nameOf(e.id);
+      box.append(h('label', { class: 'dz-e' }, [h('span', { text: 'The value' }), menu]));
+    }
+    box.append(h('label', { class: 'dz-k' }, [h('input', { type: 'checkbox', id: 'dz-bl', checked: !!get(e, 'bl'), onchange: (ev) => setMany(idx, 'bl', ev.target.checked || null) }), 'Blinks']));
+    return h('div', { class: 'ed-sec' }, [h('h4', { text: 'When it shows' }), box]);
+  }
   function buildInspector() {
     const box = $('dzInsp'), act = document.activeElement, had = act && box.contains(act) ? act.id : '';
     box.textContent = '';
-    const e = sel >= 0 ? els()[sel] : null;
-    if (!e) { box.append(h('p', { class: 'hint', text: els().length ? 'Select a part on the face or in the list to change it.' : 'Add a part above to start your face.' })); return; }
-    const grid = h('div', { class: 'dz-grid' });
+    const a = vels(), tpl = !isCustom() ? TPL[face.template].name : '';
+    if (!selSet.length) {
+      box.append(h('p', { class: 'hint', text: a.length ? 'Select a part on the face or in the list to change it. Shift-click or drag round parts to pick several.' : 'Add a part to start your face.' }));
+      if (tpl) box.append(h('p', { class: 'hint', text: 'This is the ' + tpl + ' layout. Change any part and it becomes your own design; Undo turns it back.' }));
+      const acts = h('div', { class: 'dz-tools' }, [h('button', { type: 'button', class: 'btn', text: 'Select all', disabled: !a.length, onclick: selectAll }),
+        h('button', { type: 'button', class: 'btn quiet-btn', text: 'Clear the face', disabled: !a.length, onclick: () => { edit(); face.els = []; selSet = []; sel = -1; commit(); say('Cleared the face.', '', { label: 'Undo', fn: undo }); } })]);
+      box.append(acts);
+      return;
+    }
+    if (selSet.length > 1) { buildMulti(box, a); if (had && $(had)) $(had).focus({ preventScroll: true }); return; }
+    const e = a[sel], grid = h('div', { class: 'dz-grid' });
     (ORDER[e.t] || []).forEach((k) => { const f = field(e, k); if (f) grid.append(f); });
-    box.append(h('h3', null, [glyph(e.t), PART[e.t]]), grid);
+    box.append(h('h3', null, [glyph(e.t), PART[e.t], e.lk ? h('span', { class: 'tag', text: 'Locked' }) : null, e.hid ? h('span', { class: 'tag', text: 'Hidden' }) : null]));
+    if (tpl) box.append(h('p', { class: 'hint', text: 'Part of the ' + tpl + ' layout. Change it and the face becomes your own design; Undo turns it back.' }));
+    box.append(grid, showsFields(e, [sel]));
     if (had && $(had)) $(had).focus({ preventScroll: true });
   }
+  // Several parts: line them up, colour them, fade them, or show them together
+  function buildMulti(box, a) {
+    const idx = selSet.slice(), withC = idx.filter((i) => spec(a[i]).c), first = a[idx[0]];
+    box.append(h('h3', { text: idx.length + ' parts' }));
+    const row = h('div', { class: 'ed-alignrow', role: 'group', 'aria-label': 'Line them up' });
+    ALIGNS.forEach((x) => row.append(h('button', { type: 'button', class: 'ico', title: x[1], 'aria-label': x[1], disabled: idx.length < x[2], onclick: () => alignParts(x[0]) }, [glyph(null, UI[x[0]])])));
+    const grid = h('div', { class: 'dz-grid' });
+    if (withC.length) {
+      const cs = uniq(withC.map((i) => String(get(a[i], 'c')))), v = cs.length === 1 ? cs[0] : null;
+      grid.append(colourField('c', v, 'Colour' + (withC.length < idx.length ? ', for the ' + withC.length + ' that have one' : ''), (x, live) => setMany(withC, 'c', x, live)));
+    }
+    grid.append(numField(first, 'o', 'Opacity', (x, live) => setMany(idx, 'o', x, live)));
+    box.append(row, grid, showsFields(first, idx));
+    const flags = h('div', { class: 'dz-tools' }, [
+      h('button', { type: 'button', class: 'btn', text: idx.every((i) => a[i].lk) ? 'Unlock them' : 'Lock them', onclick: () => { const on = !idx.every((i) => a[i].lk); edit(); idx.forEach((i) => { if (on) els()[i].lk = true; else delete els()[i].lk; }); commit(); } }),
+      h('button', { type: 'button', class: 'btn', text: 'Hide them', onclick: () => { edit(); idx.forEach((i) => { els()[i].hid = true; }); selSet = []; commit(); } })
+    ]);
+    box.append(flags);
+  }
   function fillInspector() {
-    const e = sel >= 0 ? els()[sel] : null;
+    if (selSet.length !== 1) return;
+    const e = vels()[sel];
     if (!e) return;
     document.querySelectorAll('#dzInsp input[data-k]').forEach((inp) => {
       if (inp === document.activeElement) return;
@@ -1598,7 +2043,9 @@
     const x = podFaces[podActive], el = $('podFace');
     if (!x || !x.face) { el.textContent = ''; return; }
     const s = mock && link.t instanceof P.MockTransport ? Object.assign({}, mock.drive.sig) : sig;
-    el.innerHTML = x.face.template === 'launch' ? FACE.render(composed(x.face), launch.sig(performance.now()), null, 0, { still: true }) : FACE.render(composed(x.face), s, hist, reduced ? 10 : tick);
+    const now = performance.now();
+    el.innerHTML = x.face.template === 'launch' ? FACE.render(composed(x.face), launch.sig(now), null, 0, { still: true })
+      : FACE.render(composed(x.face), timed(x.face) ? Object.assign({}, s, launch.sig(now)) : s, hist, reduced ? 10 : tick);
     el.setAttribute('aria-label', 'On the pod: ' + x.name);
   }
   async function sendFace() {
@@ -1663,6 +2110,6 @@
   for (let i = 0; i < 6; i++) drive = D.advance(drive);
   tickOnce(true);
   setInterval(() => { if (!document.hidden) tickOnce(); }, 250);
-  setInterval(() => { if (!document.hidden && face.template === 'launch') paintLaunch(); }, 50);
+  setInterval(() => { if (!document.hidden && timed(face)) { paintLaunch(); paintDesign(); } }, 50);
   window.addEventListener('resize', () => { if (clip && !$('trim').hidden) drawWave(); });
 })();

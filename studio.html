@@ -245,45 +245,94 @@ legend { padding: 0; margin-bottom: 12px; font-family: var(--condensed); font-we
 .podfaces .face { position: relative; width: 44px; flex: none; }
 .podfaces li.on .what b::after { content: "  on screen"; font-weight: 500; color: var(--signal-text); font-size: 0.85rem; }
 
-/* The designer, for Custom faces */
-.dz { display: flex; flex-wrap: wrap; gap: 22px 28px; align-items: flex-start; }
-.dz-stagebox { flex: 0 0 auto; width: min(100%, 352px); display: flex; flex-direction: column; gap: 14px; }
-.dz-stage { position: relative; margin: 9px; aspect-ratio: 1; border-radius: 50%; background: #000; box-shadow: 0 0 0 8px #2A2A2E, 0 0 0 9px #4A4A50, 0 18px 34px rgba(25, 25, 27, 0.22); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+/* The editor: every face as parts on a canvas */
+.ed-wrap { display: flex; flex-direction: column; gap: 14px; }
+.ed-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ed-bar .grp { display: flex; align-items: center; gap: 4px; }
+.ed-bar .zoom { margin-left: auto; }
+.ed-bar output { min-width: 3.2em; text-align: center; font-size: 0.86rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+.menu { position: relative; display: inline-flex; }
+.tb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 40px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--field); color: var(--ink); font-weight: 600; font-size: 0.94rem; cursor: pointer; }
+.tb.ico { padding: 0; }
+.tb:hover:not(:disabled) { border-color: var(--ink); }
+.tb:disabled { opacity: 0.38; cursor: not-allowed; }
+.tb.primary { background: var(--ink); border-color: var(--ink); color: var(--paper); padding: 0 16px 0 12px; }
+.tb[aria-expanded="true"] { box-shadow: 0 0 0 3px rgba(25, 25, 27, 0.14); }
+.ed-pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 8; padding: 14px; border-radius: 14px; background: var(--field); border: 1px solid #E2DED6; box-shadow: 0 14px 34px rgba(25, 25, 27, 0.22); }
+.ed-add { width: min(560px, calc(100vw - 48px)); display: flex; flex-direction: column; gap: 12px; }
+.ed-addgrp h4 { margin: 0 0 6px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.ed-addrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+.ed-addrow button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--paper); color: var(--ink); font-size: 0.92rem; font-weight: 500; cursor: pointer; text-align: left; }
+.ed-align { display: grid; grid-template-columns: repeat(4, 40px); gap: 6px; padding: 10px; }
+.ed-alignrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-align button, .ed-alignrow button { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--paper); color: var(--ink); cursor: pointer; }
+.ed-addrow button:hover:not(:disabled), .ed-align button:hover:not(:disabled), .ed-alignrow button:hover:not(:disabled) { border-color: var(--ink); }
+.ed-addrow button:disabled, .ed-align button:disabled, .ed-alignrow button:disabled { opacity: 0.38; cursor: not-allowed; }
+.ed-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(220px, 1fr); gap: 18px 22px; align-items: start; }
+.ed-canvas { position: relative; overflow: auto; padding: 20px; border-radius: 18px; background: var(--paper-deep); scrollbar-width: thin; overscroll-behavior: contain; }
+.dz-stage { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; background: #000; box-shadow: 0 0 0 8px #2A2A2E, 0 0 0 9px #4A4A50, 0 16px 30px rgba(25, 25, 27, 0.22); touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
 .dz-stage.has-sel { touch-action: none; }
-.dz-stage:focus-visible { outline: 3px solid var(--signal); outline-offset: 14px; }
+.dz-stage:focus-visible { outline: 3px solid var(--signal); outline-offset: 13px; }
 .dz-face { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
 .dz-face svg { display: block; width: 100%; height: 100%; }
 .dz-face [data-i] { cursor: move; }
 .dz-over { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .dz-over .box { fill: none; stroke: var(--signal); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
-.dz-over .cross { stroke: var(--signal); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.dz-over .box.multi { stroke-width: 1; }
+.dz-over .box.locked { stroke: #9A958C; }
+.dz-over .group, .dz-over .cross { fill: none; stroke: var(--signal); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .dz-over .hdl { fill: var(--signal); stroke: #FFFFFF; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.dz-over .hit { fill: transparent; pointer-events: all; cursor: nwse-resize; }
+.dz-over .hdl.end { fill: #FFFFFF; stroke: var(--signal); }
+.dz-over .hit { fill: transparent; pointer-events: all; }
+.dz-over .corner-tl, .dz-over .corner-br { cursor: nwse-resize; }
+.dz-over .corner-tr, .dz-over .corner-bl { cursor: nesw-resize; }
 .dz-over .hit.end { cursor: grab; }
 .dz-over .guide { stroke: #5AA9FF; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.dz-side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-svg.g { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.dz-add { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-.dz-add button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--field); color: var(--ink); font-size: 0.92rem; font-weight: 500; cursor: pointer; text-align: left; }
-.dz-add button:hover { border-color: var(--ink); }
-.dz-add button:disabled { opacity: 0.45; cursor: not-allowed; border-color: var(--rule); }
-.dz-tools { display: flex; flex-wrap: wrap; gap: 6px; }
-.dz-tools .btn { min-height: 36px; padding: 0 13px; font-size: 0.88rem; }
+.dz-over .marquee { fill: rgba(90, 169, 255, 0.12); stroke: #5AA9FF; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ed-type { position: absolute; z-index: 3; height: 42px; min-height: 0; padding: 4px 10px; border: 2px solid var(--signal); border-radius: 8px; background: var(--field); color: var(--ink); text-align: center; font-weight: 600; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4); }
+.ed-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .dz-layhead { display: flex; align-items: baseline; gap: 10px; }
 .dz-layhead span { font-size: 0.85rem; color: var(--muted); }
-.dz-layers { position: relative; list-style: none; margin: -8px 0 0; padding: 0; max-height: 268px; overflow-y: auto; border-top: 1px solid var(--rule); scrollbar-width: thin; }
-.dz-layers button { width: 100%; display: grid; grid-template-columns: 20px auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--rule); background: none; color: var(--ink); text-align: left; cursor: pointer; font-size: 0.92rem; }
-.dz-layers button:hover { background: rgba(255, 255, 255, 0.35); }
-.dz-layers button[aria-pressed="true"] { background: var(--field); box-shadow: inset 3px 0 0 var(--signal); }
+.ed-several { margin-left: auto; align-self: center; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--rule); background: transparent; color: var(--ink); font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.ed-several:hover { border-color: var(--ink); }
+.ed-several[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.dz-layers { list-style: none; margin: 0; padding: 0; max-height: 440px; overflow-y: auto; border-top: 1px solid var(--rule); scrollbar-width: thin; }
+.dz-layers .ly { display: grid; grid-template-columns: 24px minmax(0, 1fr) 34px 34px; align-items: center; border-bottom: 1px solid var(--rule); }
+.dz-layers .ly:hover { background: rgba(255, 255, 255, 0.35); }
+.dz-layers .ly.on { background: var(--field); box-shadow: inset 3px 0 0 var(--signal); }
+.dz-layers .ly.lifting { opacity: 0.5; }
+.dz-layers .ly.drop-above { box-shadow: inset 0 3px 0 var(--signal); }
+.dz-layers .ly.drop-below { box-shadow: inset 0 -3px 0 var(--signal); }
+.dz-layers .grip { align-self: stretch; display: grid; place-items: center; color: #9A958C; cursor: grab; touch-action: none; }
+.dz-layers .grip svg.g { width: 16px; height: 16px; }
+.dz-layers .pick { min-width: 0; display: grid; grid-template-columns: 20px auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 4px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; font-size: 0.92rem; }
+.dz-layers .ly.is-hid .pick { opacity: 0.45; }
+.dz-layers .ico { width: 34px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: #9A958C; cursor: pointer; }
+.dz-layers .ico:hover, .dz-layers .ico[aria-pressed="true"] { color: var(--ink); }
+.dz-layers .ico svg.g { width: 18px; height: 18px; }
 .dz-layers .n { font-weight: 600; }
 .dz-layers .d { color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dz-layers .none { padding: 12px 10px; font-size: 0.92rem; color: var(--muted); border-bottom: 1px solid var(--rule); }
-.dz-bg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 0.95rem; }
-.dz-bg label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-.dz-bg .btn { min-height: 36px; font-size: 0.88rem; }
+/* One column where the desk is narrow: phones, and beside the pod on smaller laptops */
+@media (max-width: 700px), (min-width: 961px) and (max-width: 1180px) {
+  .ed-body { grid-template-columns: minmax(0, 1fr); }
+  .dz-layers { max-height: 300px; }
+}
+/* On phones the parts come up from the bottom of the screen */
+@media (max-width: 600px) {
+  .ed-add { position: fixed; left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: min(72vh, 600px); overflow-y: auto; z-index: 30; }
+  .ed-addrow { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+}
+svg.g { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dz-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.dz-tools .btn { min-height: 36px; padding: 0 13px; font-size: 0.88rem; }
 input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid var(--rule); border-radius: 8px; background: var(--field); cursor: pointer; }
 .dz-insp { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 20px; border-radius: 16px; background: var(--paper-deep); }
 .dz-insp h3 { display: flex; align-items: center; gap: 10px; }
+.dz-insp h3 .tag { font-family: var(--sans); font-size: 0.78rem; font-weight: 600; color: var(--muted); padding: 1px 9px; border-radius: 999px; border: 1px solid var(--rule); }
+.ed-sec { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.ed-sec h4 { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--ink); }
+.ed-shows { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px 18px; align-items: end; }
 .dz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 14px 18px; align-items: end; }
 .dz-grid .wide { grid-column: 1 / -1; }
 .dz-f { display: grid; grid-template-columns: minmax(0, 1fr) 78px; align-items: center; gap: 4px 8px; }
@@ -383,49 +432,52 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
       <div class="row">
         <label class="field grow"><span>Name</span><input type="text" id="fName" maxlength="24" autocomplete="off" spellcheck="false"></label>
       </div>
-      <fieldset>
-        <legend>Layout</legend>
-        <div class="tpl-grid" id="tplGrid"></div>
-      </fieldset>
-      <fieldset>
-        <legend>Colours</legend>
-        <div class="pal-row" id="palRow"></div>
-        <div class="own">
-          <p class="hint">Start from a set, then change any colour. Main is the big numbers, Soft the labels and units, Faint the tracks behind dials, Accent the needles and fills. Warning, Alarm and Cold colour a value by its state, and Good lights the first shift lights.</p>
-          <div class="own-grid" id="ownGrid" role="group" aria-label="The face’s colours"></div>
-          <p class="own-state" hidden><span id="ownState"></span><button type="button" class="btn" id="ownReset"></button></p>
-        </div>
-      </fieldset>
-      <fieldset id="designBox" hidden>
+      <fieldset id="designBox">
         <legend>Design</legend>
-        <div class="dz">
-          <div class="dz-stagebox">
-            <div class="dz-stage" id="dzStage" tabindex="0" aria-label="Your face. Select a part, then drag it or move it with the arrow keys." aria-describedby="dzHelp">
-              <div class="dz-face" id="dzFace"></div>
-              <svg class="dz-over" id="dzOver" viewBox="0 0 466 466" aria-hidden="true"></svg>
-            </div>
-            <p class="hint" id="dzHelp">Drag a part to move it and its orange dot to resize it. Arrow keys nudge the selected part, Shift moves it further. Ctrl+Z undoes.</p>
+        <div class="ed-wrap">
+          <div class="ed-bar" role="toolbar" aria-label="Design tools">
+            <span class="menu">
+              <button type="button" class="tb primary" id="edAddBtn" aria-expanded="false" aria-controls="edAdd">Add a part</button>
+              <div class="ed-pop ed-add" id="edAdd" hidden></div>
+            </span>
+            <span class="grp">
+              <button type="button" class="tb ico" id="edUndo" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
+              <button type="button" class="tb ico" id="edRedo" title="Redo (Ctrl+Y)" aria-label="Redo"></button>
+            </span>
+            <span class="grp">
+              <button type="button" class="tb ico" id="edDup" title="Duplicate (Ctrl+D)" aria-label="Duplicate"></button>
+              <button type="button" class="tb ico" id="edDel" title="Delete (Delete)" aria-label="Delete"></button>
+            </span>
+            <span class="grp">
+              <span class="menu">
+                <button type="button" class="tb ico" id="edAlignBtn" title="Align" aria-label="Align" aria-expanded="false" aria-controls="edAlign"></button>
+                <div class="ed-pop ed-align" id="edAlign" role="group" aria-label="Align" hidden></div>
+              </span>
+              <button type="button" class="tb ico" id="edFwd" title="Bring forward (Ctrl+])" aria-label="Bring forward"></button>
+              <button type="button" class="tb ico" id="edBack" title="Send back (Ctrl+[)" aria-label="Send back"></button>
+            </span>
+            <span class="grp zoom">
+              <button type="button" class="tb ico" id="edZoomOut" title="Zoom out" aria-label="Zoom out"></button>
+              <output id="edZoom">100%</output>
+              <button type="button" class="tb ico" id="edZoomIn" title="Zoom in" aria-label="Zoom in"></button>
+            </span>
           </div>
-          <div class="dz-side">
-            <div class="dz-add" id="dzAdd" role="group" aria-label="Add a part"></div>
-            <div class="dz-tools" role="group" aria-label="Edit">
-              <button type="button" class="btn" id="dzUndo">Undo</button>
-              <button type="button" class="btn" id="dzRedo">Redo</button>
-              <button type="button" class="btn" id="dzDup">Duplicate</button>
-              <button type="button" class="btn" id="dzUp">Forward</button>
-              <button type="button" class="btn" id="dzDown">Back</button>
-              <button type="button" class="btn" id="dzDel">Delete</button>
+          <div class="ed-body">
+            <div class="ed-canvas" id="edCanvas">
+              <div class="dz-stage" id="dzStage" tabindex="0" aria-label="The face. Select a part, then drag it or move it with the arrow keys." aria-describedby="dzHelp">
+                <div class="dz-face" id="dzFace"></div>
+                <svg class="dz-over" id="dzOver" viewBox="0 0 466 466" aria-hidden="true"></svg>
+                <input type="text" class="ed-type" id="edType" aria-label="Text" autocomplete="off" spellcheck="false" hidden>
+              </div>
             </div>
-            <div class="dz-layhead"><h3>Parts</h3><span id="dzCount"></span></div>
-            <ol class="dz-layers" id="dzLayers" aria-label="Parts, top first"></ol>
-            <div class="dz-bg">
-              <label><input type="color" id="dzBg" value="#000000"> Background</label>
-              <button type="button" class="btn quiet-btn" id="dzBgReset">Black</button>
-              <button type="button" class="btn quiet-btn" id="dzClear">Clear the face</button>
+            <div class="ed-side">
+              <div class="dz-layhead"><h3>Parts</h3><span id="dzCount"></span><button type="button" class="ed-several" id="edSeveral" aria-pressed="false">Pick several</button></div>
+              <ol class="dz-layers" id="dzLayers" aria-label="Parts, top first"></ol>
             </div>
           </div>
+          <p class="hint" id="dzHelp">Drag a part to move it and a corner to resize it. Shift-click or drag round parts to pick several, Alt-click to pick the one underneath, and double-click a text to type into it. Arrow keys nudge, Ctrl+Z undoes, Ctrl and the wheel zoom.</p>
+          <div class="dz-insp" id="dzInsp"></div>
         </div>
-        <div class="dz-insp" id="dzInsp"></div>
       </fieldset>
       <fieldset id="slotBox">
         <legend>Values</legend>
@@ -439,6 +491,20 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
           <label class="field"><span>First light at, rpm</span><input type="number" id="fLights" min="1000" max="11800" step="100"></label>
         </div>
         <p class="hint">The lights fill from the first one up to your shift point, then flash red.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Start from a layout</legend>
+        <p class="hint">A layout replaces the design on the canvas and keeps your values where it can. Undo brings your design back.</p>
+        <div class="tpl-grid" id="tplGrid"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Colours</legend>
+        <div class="pal-row" id="palRow"></div>
+        <div class="own">
+          <p class="hint">Start from a set, then change any colour. Main is the big numbers, Soft the labels and units, Faint the tracks behind dials, Accent the needles and fills. Warning, Alarm and Cold colour a value by its state, and Good lights the first shift lights.</p>
+          <div class="own-grid" id="ownGrid" role="group" aria-label="The face’s colours"></div>
+          <p class="own-state" hidden><span id="ownState"></span><button type="button" class="btn" id="ownReset"></button></p>
+        </div>
       </fieldset>
       <div class="actions">
         <button type="button" class="btn primary" id="aSave">Save to your faces</button>
@@ -605,10 +671,10 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
   </div>
 </main>
 
-<script src="assets/face.js?v=20261208b"></script>
+<script src="assets/face.js?v=20261208c"></script>
 <script src="assets/drive.js?v=20261208b"></script>
-<script src="assets/obdfile.js?v=20261208b"></script>
+<script src="assets/obdfile.js?v=20261208c"></script>
 <script src="assets/podlink.js?v=20261208b"></script>
-<script src="assets/studio.js?v=20261208d"></script>
+<script src="assets/studio.js?v=20261208e"></script>
 </body>
 </html>
