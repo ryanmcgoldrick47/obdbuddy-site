@@ -10,15 +10,16 @@ Live at https://obdbuddy.app
 | --- | --- |
 | `index.html` | The page, with its styles inline |
 | `assets/face.js` | Draws the faces as SVG (the pod's face templates, ported), and lists the layouts and values |
-| `assets/drive.js` | The simulated drive, the Launch run and the alert sounds, shared by the page and Face Studio |
-| `assets/site.js` | The page's story: which face shows when, the pod's buttons, the stops and the clip |
-| `studio.html`, `assets/studio.js` | Face Studio: make faces, set alert levels and sounds, add a car's own PIDs, share and publish faces, and send it all to a pod. Linked from the page's "Set it up from your browser"; not indexed yet (`noindex`, not in the sitemap) |
+| `assets/drive.js` | The simulated drive, the Launch run, the desk (a computer's load, temperatures, focus timer and music) and the alert sounds, shared by the page and Face Studio |
+| `assets/site.js` | The page's story: which face shows when, the pod's buttons, the stops, the desk chapter (its own faces, the same as the desk `.obdface` files) and the clips |
+| `studio.html`, `assets/studio.js` | Face Studio: make faces, set alert levels and sounds, add a car's own PIDs, share and publish faces, and send it all to a pod. Linked from the page's "Set it up from your browser"; `studio.html?tab=desk` opens it on the Desk tab. Not indexed yet (`noindex`, not in the sitemap) |
 | `assets/obdfile.js` | Face files, car profiles, share links and PID formulas: reads and checks them, in the browser and in Node |
 | `assets/podlink.js` | Talks to a pod over USB or Bluetooth, and a simulated pod that answers the same way |
 | `faces/` | The faces that come with the site, as `.obdface` files, and `index.json` for the gallery |
 | `docs/` | The face and profile formats, the pod protocol, and the proposed gallery API |
 | `assets/pod-stage.webp`, `assets/pod-glass.webp` | The live pod beside the story: a render of the pod with its screen off, and the glass's reflections (white, mostly see-through) that go over the live face |
 | `assets/faces.mp4`, `assets/faces-poster.webp` | The clip in "Pick a face": eight faces, then a Launch run, rendered from the CAD (720 × 900, no sound). It plays only while it's on screen, and not by itself with reduced motion |
+| `assets/build.mp4`, `mount.mp4`, `gauge.mp4`, `desk.mp4` and their `-poster.webp` | The other clips (1200 × 800, no sound, each poster its clip's first frame): how it's built, sliding it off its mount and the gauge-pod ring in "Parked", and the desk faces in "Off the dash, onto your desk". They play the same way |
 | `assets/spin.js`, `assets/spin/` | The 360 view in "Parked": 72 rendered frames, 5° apart |
 | `assets/back.webp` | The back close-up in "Parked" |
 | `assets/pod-*.svg`, `assets/slide-*.svg` | Drawings made by `tools/art.js`: the slide-off steps, and the pod in the share image |

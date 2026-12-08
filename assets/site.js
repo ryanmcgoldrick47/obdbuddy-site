@@ -1,4 +1,4 @@
-/* OBDbuddy site: one simulated drive that follows the page, shown on the live pod. */
+/* OBDbuddy site: one simulated drive that follows the page, shown on the live pod, then the pod on a desk. */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -23,6 +23,52 @@
       { t: 'label', id: 'atf', x: 298, y: 340, fs: 13, ls: 2 }, { t: 'value', id: 'atf', x: 298, y: 372, fs: 32, u: true, fit: false },
       { t: 'lamp', id: 'regen', y: 128, r: 7, c: 'acc' }] }
   ];
+  // On the desk (the last chapter) the pod is plugged into a computer and shows desk faces: the same as faces/*.obdface
+  const DESK_FACES = [
+    { name: 'Desk Mate', template: 'buddy', palette: 'ink', slots: ['cput', 'gput'], desk: true },
+    { name: 'Desk clock', template: 'custom', palette: 'ink', slots: ['sec'], desk: true, els: [
+      { t: 'ticks', l: 10, n: 60, maj: 5, ml: 20, a0: -90, sw: 360, c: '#55524E', mc: 'dim' },
+      { t: 'arc', id: 'sec', r: 207, w: 10, a0: -90, sw: 360, tr: false, z: false, cap: 'butt', seg: 60 },
+      { t: 'clock', y: 274, fs: 150 },
+      { t: 'clock', fmt: 'date', y: 328, fs: 24, fw: 500, ff: 'b', ls: 4, c: 'dim' }] },
+    { name: 'Focus', template: 'custom', palette: 'ink', slots: ['focus', 'rounds'], desk: true, els: [
+      { t: 'arc', id: 'focus', r: 194, w: 24, a0: -90, sw: 360, z: false },
+      { t: 'text', s: 'FOCUS', y: 168, fs: 22, fw: 500, ls: 6, c: 'dim' },
+      { t: 'value', id: 'focus', y: 270, fs: 120, fit: false, al: false },
+      { t: 'bar', id: 'rounds', y: 318, l: 96, w: 10, z: false, seg: 4, gap: 12 }] },
+    { name: 'PC stats', template: 'custom', palette: 'ink', slots: ['cpu', 'gpu', 'ram', 'cput'], desk: true, els: [
+      { t: 'arc', id: 'cpu', r: 204, z: false },
+      { t: 'arc', id: 'gpu', r: 180, z: false, c: 'cold' },
+      { t: 'arc', id: 'ram', r: 156, z: false, c: 'go' },
+      { t: 'label', id: 'cpu', x: 160, y: 190, fs: 22, fw: 500, a: 'start', c: 'acc' },
+      { t: 'value', id: 'cpu', x: 306, y: 194, fs: 46, a: 'end', u: true, fit: false },
+      { t: 'label', id: 'gpu', x: 160, y: 244, fs: 22, fw: 500, a: 'start', c: 'cold' },
+      { t: 'value', id: 'gpu', x: 306, y: 248, fs: 46, a: 'end', u: true, fit: false },
+      { t: 'label', id: 'ram', x: 160, y: 298, fs: 22, fw: 500, a: 'start', c: 'go' },
+      { t: 'value', id: 'ram', x: 306, y: 302, fs: 46, a: 'end', u: true, fit: false },
+      { t: 'icon', id: 'cput', x: 212, y: 396, s: 28 },
+      { t: 'value', id: 'cput', x: 228, y: 408, fs: 32, a: 'start', fit: false, deg: true }] },
+    { name: 'Now playing', template: 'custom', palette: 'ink', slots: ['song', 'artist', 'tpos', 'tin', 'tleft'], desk: true, els: [
+      { t: 'rect', y: 160, wd: 150, ht: 150, rr: 16, c: '#2F6A6E' },
+      { t: 'circle', y: 152, r: 34, c: 'acc' },
+      { t: 'rect', y: 211, wd: 150, ht: 48, rr: 16, c: '#173B40' },
+      { t: 'rect', y: 199, wd: 150, ht: 24, rr: 0, c: '#173B40' },
+      { t: 'line', x: 203, y: 200, x2: 263, y2: 200, w: 4, c: 'acc', o: 0.8 },
+      { t: 'line', x: 213, y: 212, x2: 253, y2: 212, w: 4, c: 'acc', o: 0.6 },
+      { t: 'line', x: 223, y: 224, x2: 243, y2: 224, w: 4, c: 'acc', o: 0.4 },
+      { t: 'value', id: 'song', y: 290, fs: 32, ff: 'b' },
+      { t: 'value', id: 'artist', y: 322, fs: 22, fw: 500, ff: 'b', ls: 1, c: 'dim' },
+      { t: 'bar', id: 'tpos', y: 354, l: 220, w: 6, z: false },
+      { t: 'value', id: 'tin', x: 123, y: 384, fs: 18, fw: 500, ff: 'b', a: 'start', fit: false, ls: 1, c: 'dim' },
+      { t: 'value', id: 'tleft', x: 343, y: 384, fs: 18, fw: 500, ff: 'b', a: 'end', fit: false, ls: 1, c: 'dim' }] }
+  ];
+  // What the computer is doing (the desk's stops in assets/drive.js), as the pod's note tells it
+  const DESK_NOTES = {
+    idle: 'The computer’s idling, so Desk Mate dozes off.',
+    work: 'A working day. The computer ticks over and Desk Mate is happy.',
+    render: 'A long render. Every core works flat out, the processor heads past 85 °C, and Desk Mate breaks a sweat.',
+    game: 'A game at lunch. The graphics card does the heavy lifting and warms past 83 °C.'
+  };
   const SCENS = {
     cold: { face: 'Mate', start: 0, note: 'A winter morning. Temperatures show blue until they’re warm, and Mate shivers until the coolant passes 50 °C.' },
     hwy: { face: 'Cruise', start: 0, note: 'Steady highway cruising. Everything sits in its normal band, and Mate relaxes.' },
@@ -43,65 +89,77 @@
 
   // ---------- State ----------
   let drive = OBDDrive.start('cold');
-  let faceIdx = 0;
+  let desk = OBDDrive.desk.start('work');   // the computer the pod sits beside in the last chapter
+  let onDesk = false;               // the pod is on the desk: desk faces, the computer's values, no car alerts
+  let faceIdx = 0;                  // in FACES on the drive, in DESK_FACES on the desk
   const palOf = {};                 // colour picked with Enter, per face
   let ack = false;                  // an alert dismissed with a button stays quiet until it clears
   let lockUntil = 0;                // a jump along the drive ignores the chapters it scrolls past
   let launchOn = false;             // the pod shows Launch, which runs its own drag-strip run
+  const faces = () => (onDesk ? DESK_FACES : FACES);
+  const noteNow = () => (onDesk ? DESK_NOTES[desk.scen] : SCENS[drive.scen].note);
   const faceByName = (n) => FACES.findIndex((f) => f.name === n);
   const withPal = (f) => Object.assign({}, f, { palette: palOf[f.name] || f.palette });
 
+  // A stop on the drive, or the desk; each starts on its own face
   function setScen(id, fromUser) {
-    if (!SCENS[id] || (drive.scen === id && !fromUser)) return;
-    drive = Object.assign({}, drive, { scen: id, t: SCENS[id].start });
-    if (id === 'regen' && drive.soot < 40) drive.soot = 62;
-    faceIdx = Math.max(0, faceByName(SCENS[id].face));
+    const toDesk = id === 'desk';
+    if (!toDesk && !SCENS[id]) return;
+    if (!fromUser && (toDesk ? onDesk : !onDesk && drive.scen === id)) return;
+    onDesk = toDesk;
+    if (toDesk) faceIdx = 0;
+    else {
+      drive = Object.assign({}, drive, { scen: id, t: SCENS[id].start });
+      if (id === 'regen' && drive.soot < 40) drive.soot = 62;
+      faceIdx = Math.max(0, faceByName(SCENS[id].face));
+    }
     ack = false;
     document.querySelectorAll('.trip button').forEach((b) => {
       if (b.dataset.go === id) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     });
-    $('nowNote').textContent = SCENS[id].note;
+    $('nowNote').textContent = noteNow();
     paint();
   }
 
   // Launch takes the pod off the drive: its own note, no alerts, and a run that starts at the line.
   function syncMode() {
-    const on = FACES[faceIdx].template === 'launch';
+    const on = faces()[faceIdx].template === 'launch';
     if (on === launchOn) return;
     launchOn = on;
     if (on) newRun(performance.now() - 1200);
-    $('nowNote').textContent = on ? LAUNCH_NOTE : SCENS[drive.scen].note;
+    $('nowNote').textContent = on ? LAUNCH_NOTE : noteNow();
   }
 
   // ---------- Drawing ----------
   const stageEl = $('stageFace');
-  const tickNow = () => (reduced ? 10 : drive.tick);
+  const driveTick = () => (reduced ? 10 : drive.tick);
+  const tickNow = () => (reduced ? 10 : onDesk ? desk.tick : drive.tick);
   let galleryOn = false;
 
   function alertNow() {
-    if (ack) return null;
+    if (ack || onDesk) return null;
     const id = ALERT_IDS.find((k) => OBDFace.stateOf(OBDFace.cat[k], drive.sig[k]) === 'alarm');
     return id || null;
   }
   // An alert takes over every face except Mate (who reacts instead) and Launch (which isn't on this drive).
-  const alertShown = () => (FACES[faceIdx].template === 'buddy' || FACES[faceIdx].template === 'launch' ? null : alertNow());
+  const alertShown = () => (faces()[faceIdx].template === 'buddy' || faces()[faceIdx].template === 'launch' ? null : alertNow());
 
   function paintLaunch(now) {
-    stageEl.innerHTML = OBDFace.render(withPal(FACES[faceIdx]), launchSig(now), null, launchTick(now), { still: reduced });
+    stageEl.innerHTML = OBDFace.render(withPal(faces()[faceIdx]), launchSig(now), null, launchTick(now), { still: reduced });
   }
 
   function paint() {
     syncMode();
-    const now = performance.now(), base = withPal(FACES[faceIdx]);
+    const now = performance.now(), base = withPal(faces()[faceIdx]);
     if (launchOn) {
       paintLaunch(now);
       stageEl.setAttribute('aria-label', base.name + ' face: ' + OBDFace.describe(base, launchSig(now)));
       $('nowFace').textContent = base.name;
     } else {
-      const al = alertShown();
+      const al = alertShown(), sig = onDesk ? desk.sig : drive.sig;
       const shown = al ? { name: 'Alert', template: 'hero', palette: base.palette, slots: [al] } : base;
-      stageEl.innerHTML = OBDFace.render(shown, drive.sig, drive.hist, tickNow());
-      stageEl.setAttribute('aria-label', (al ? OBDFace.cat[al].name + ' alarm' : base.name + ' face') + ': ' + OBDFace.describe(shown, drive.sig));
+      stageEl.innerHTML = OBDFace.render(shown, sig, onDesk ? null : drive.hist, tickNow());
+      stageEl.setAttribute('aria-label', (al ? OBDFace.cat[al].name + ' alarm' : base.name + ' face') + ': ' + OBDFace.describe(shown, sig));
       $('nowFace').textContent = al ? OBDFace.cat[al].name + ', past its alarm level' : base.name;
     }
     if (galleryOn) {
@@ -109,8 +167,8 @@
         const f = withPal(FACES[i]), isLaunch = f.template === 'launch';
         b.querySelector('.face').innerHTML = isLaunch
           ? OBDFace.render(f, launchSig(now), null, 0, { still: true })
-          : OBDFace.render(f, drive.sig, drive.hist, tickNow());
-        b.setAttribute('aria-pressed', String(i === faceIdx));
+          : OBDFace.render(f, drive.sig, drive.hist, driveTick());
+        b.setAttribute('aria-pressed', String(!onDesk && i === faceIdx));
       });
     }
   }
@@ -123,16 +181,19 @@
     li.querySelector('.name').textContent = f.name;
     li.querySelector('.about').textContent = f.about;
     li.querySelector('button').setAttribute('aria-label', 'Show ' + f.name + ' on the pod: ' + f.about.charAt(0).toLowerCase() + f.about.slice(1));
-    li.querySelector('button').addEventListener('click', () => { faceIdx = i; ack = true; paint(); });
+    li.querySelector('button').addEventListener('click', () => {
+      if (onDesk) setScen(drive.scen, true);      // a car face takes the pod back to the car
+      faceIdx = i; ack = true; paint();
+    });
     list.appendChild(li);
   });
 
   // ---------- The pod's buttons: back and next change the face, Enter changes its colours or quiets an alert ----------
-  $('hwBack').addEventListener('click', () => { if (alertShown()) ack = true; else faceIdx = (faceIdx + FACES.length - 1) % FACES.length; paint(); });
-  $('hwFwd').addEventListener('click', () => { if (alertShown()) ack = true; else faceIdx = (faceIdx + 1) % FACES.length; paint(); });
+  $('hwBack').addEventListener('click', () => { const n = faces().length; if (alertShown()) ack = true; else faceIdx = (faceIdx + n - 1) % n; paint(); });
+  $('hwFwd').addEventListener('click', () => { if (alertShown()) ack = true; else faceIdx = (faceIdx + 1) % faces().length; paint(); });
   $('hwEnter').addEventListener('click', () => {
     if (alertShown()) { ack = true; paint(); return; }
-    const f = FACES[faceIdx], cur = palOf[f.name] || f.palette;
+    const f = faces()[faceIdx], cur = palOf[f.name] || f.palette;
     palOf[f.name] = PALS[(PALS.indexOf(cur) + 1) % PALS.length];
     paint();
   });
@@ -165,7 +226,17 @@
     play(b.dataset.tone);
   }));
 
-  // ---------- The clips (faces, build, mount, gauge pod): each plays while it's on screen; with reduced motion they wait for their controls ----------
+  // ---------- On the desk: pick what the computer is doing, and the pod (Desk Mate, PC stats) follows it ----------
+  const deskBtns = document.querySelectorAll('.picks button[data-desk]');
+  deskBtns.forEach((b) => b.addEventListener('click', () => {
+    deskBtns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    desk = Object.assign({}, desk, { scen: b.dataset.desk, t: 0 });
+    if (!onDesk) { setScen('desk', true); return; }
+    $('nowNote').textContent = noteNow();
+    paint();
+  }));
+
+  // ---------- The clips (faces, build, mount, gauge pod, desk): each plays while it's on screen; with reduced motion they wait for their controls ----------
   document.querySelectorAll('.clip video').forEach((clip) => {
     if (reduced || !('IntersectionObserver' in window)) { clip.controls = true; return; }
     new IntersectionObserver(([e]) => {
@@ -213,6 +284,7 @@
   setInterval(() => {
     if (document.hidden) return;
     drive = advance(drive);
+    desk = OBDDrive.desk.advance(desk);
     if (ack && !ALERT_IDS.some((k) => OBDFace.stateOf(OBDFace.cat[k], drive.sig[k]) === 'alarm')) ack = false;
     paint();
   }, 250);

@@ -81,9 +81,9 @@ button { font: inherit; color: inherit; }
 .hw svg { width: 20px; height: 20px; display: block; }
 .hw-note { font-size: 0.85rem; color: var(--muted); text-align: center; }
 
-/* The drive, as stops on a line */
-.trip { list-style: none; margin: 6px 0 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: relative; }
-.trip::before { content: ""; position: absolute; left: 8.33%; right: 8.33%; top: 11px; height: 2px; background: var(--rule); }
+/* The drive, as stops on a line, then a dashed hop to the desk */
+.trip { list-style: none; margin: 6px 0 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); position: relative; }
+.trip::before { content: ""; position: absolute; left: 7.143%; right: 7.143%; top: 11px; height: 2px; background: linear-gradient(var(--rule), var(--rule)) left / 83.333% 100% no-repeat, repeating-linear-gradient(90deg, var(--rule) 0 5px, transparent 5px 10px); }
 .trip button { width: 100%; background: none; border: 0; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; font-size: 0.82rem; line-height: 1.2; color: var(--muted); }
 .trip .dot { width: 12px; height: 12px; margin-top: 1px; border-radius: 50%; background: var(--paper); border: 2px solid var(--muted); position: relative; }
 .trip button[aria-current="step"] { color: var(--ink); font-weight: 600; }
@@ -118,11 +118,12 @@ h2 { font-size: clamp(2.3rem, 4.2vw, 3.7rem); line-height: 0.98; letter-spacing:
 .clip video { aspect-ratio: 4 / 5; }
 .clip figcaption, .still figcaption { font-size: 0.95rem; line-height: 1.4; color: var(--muted); }
 
-.tones { display: flex; flex-wrap: wrap; gap: 10px; }
-.tones button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; cursor: pointer; font-weight: 600; font-size: 1rem; color: var(--ink); }
+/* Buttons to try things with: the alert sounds, and what the computer is doing at the desk */
+.tones, .picks { display: flex; flex-wrap: wrap; gap: 10px; }
+.tones button, .picks button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; cursor: pointer; font-weight: 600; font-size: 1rem; color: var(--ink); }
 .tones button svg { width: 20px; height: 20px; }
-.tones button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.tones button:hover { box-shadow: 0 0 0 3px rgba(25, 25, 27, 0.12); }
+.tones button[aria-pressed="true"], .picks button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.tones button:hover, .picks button:hover { box-shadow: 0 0 0 3px rgba(25, 25, 27, 0.12); }
 h3 { font-size: 1.75rem; line-height: 1.05; margin-top: 18px; }
 
 /* The pod all the way round (assets/spin.js) */
@@ -145,10 +146,10 @@ h3 { font-size: 1.75rem; line-height: 1.05; margin-top: 18px; }
 .after { max-width: 1240px; margin: 0 auto; padding: 12vh 32px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 72px; border-top: 1px solid var(--rule); }
 .after section { display: flex; flex-direction: column; gap: 16px; max-width: 34rem; }
 .after h2 { font-size: clamp(2rem, 3.4vw, 2.9rem); }
-.after .go { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1.5px solid var(--ink); font-weight: 600; font-size: 1rem; text-decoration: none; color: var(--ink); }
-.after .go:hover { box-shadow: 0 0 0 3px rgba(25, 25, 27, 0.12); }
+.go { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1.5px solid var(--ink); font-weight: 600; font-size: 1rem; text-decoration: none; color: var(--ink); }
+.go:hover { box-shadow: 0 0 0 3px rgba(25, 25, 27, 0.12); }
 .signup .go { background: none; cursor: pointer; }
-.after .go:disabled { opacity: 0.55; box-shadow: none; cursor: default; }
+.go:disabled { opacity: 0.55; box-shadow: none; cursor: default; }
 .signup { display: flex; flex-direction: column; gap: 14px; margin: 8px 0; padding: 24px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .signup h3 { font-size: 1.6rem; }
 .signup .field { display: flex; flex-direction: column; gap: 6px; }
@@ -226,13 +227,14 @@ footer a { color: inherit; }
       <button type="button" id="hwFwd" aria-label="Forward: next face"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4 L13.5 10 L7.5 16" fill="none" stroke="#C9C9D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <p class="hw-note">The pod’s own three buttons: back, enter and forward.</p>
-    <ol class="trip" aria-label="Stops on the drive">
+    <ol class="trip" aria-label="Stops on the drive, then the desk">
       <li><button type="button" data-go="cold"><span class="dot"></span>Cold start</button></li>
       <li><button type="button" data-go="hwy"><span class="dot"></span>Highway</button></li>
       <li><button type="button" data-go="tow"><span class="dot"></span>Towing</button></li>
       <li><button type="button" data-go="regen"><span class="dot"></span>DPF regen</button></li>
       <li><button type="button" data-go="crawl"><span class="dot"></span>Low range</button></li>
       <li><button type="button" data-go="park"><span class="dot"></span>Parked</button></li>
+      <li><button type="button" data-go="desk"><span class="dot"></span>Desk</button></li>
     </ol>
   </aside>
 
@@ -326,6 +328,25 @@ footer a { color: inherit; }
         <figcaption>The ring slips on at the front and seats on the cup’s rim.</figcaption>
       </figure>
     </section>
+
+    <section class="chapter" id="desk" data-scen="desk" aria-labelledby="h-desk">
+      <p class="when"><b>Mon 9:00</b> Back at work</p>
+      <h2 id="h-desk">Off the dash, onto your desk</h2>
+      <p>Come Monday, the pod comes to work with you. Plug it into your computer with USB-C and it becomes a desk buddy, with faces of its own: the time, a focus timer, the song that’s playing, and how hard your computer is working.</p>
+      <p>Desk Mate keeps an eye on the computer. It dozes while the computer idles, knuckles down when every core is busy, and breaks a sweat when the processor runs hot. Pick what the computer’s doing:</p>
+      <div class="picks" role="group" aria-label="What the computer is doing">
+        <button type="button" data-desk="idle" aria-pressed="false">Idle</button>
+        <button type="button" data-desk="work" aria-pressed="true">Working</button>
+        <button type="button" data-desk="render" aria-pressed="false">Rendering</button>
+        <button type="button" data-desk="game" aria-pressed="false">Gaming</button>
+      </div>
+      <figure class="clip wide">
+        <video src="assets/desk.mp4" poster="assets/desk-poster.webp" width="1200" height="800" muted loop playsinline preload="none" aria-label="The pod on its stand beside a laptop, plugged in by USB-C, changing faces as the laptop moves between jobs: Desk Mate watching the CPU and GPU temperatures, the time and date, a focus timer, the computer’s CPU, GPU and memory, and the song that’s playing"></video>
+        <figcaption>Five desk faces: Desk Mate, the clock, a focus timer, PC stats and what’s playing.</figcaption>
+      </figure>
+      <p>The OBDbuddy desktop app sends it all down the same USB-C cable that powers the pod. Find the desk faces in their own tab in Face Studio, and make your own from there.</p>
+      <a class="go" href="studio.html?tab=desk">See the desk faces</a>
+    </section>
   </div>
 </main>
 
@@ -365,8 +386,8 @@ footer a { color: inherit; }
 
 <script src="assets/obdfile.js?v=20261208d"></script>
 <script src="assets/face.js?v=20261208d"></script>
-<script src="assets/drive.js?v=20261208d"></script>
-<script src="assets/site.js?v=20261208f"></script>
+<script src="assets/drive.js?v=20261208e"></script>
+<script src="assets/site.js?v=20261208g"></script>
 <script src="assets/spin.js?v=20261207c"></script>
 </body>
 </html>

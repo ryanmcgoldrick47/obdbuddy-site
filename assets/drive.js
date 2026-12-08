@@ -132,7 +132,8 @@
   const FOCUS = 1500;                                       // a 25-minute focus round
   function deskTarget(sc, t) {
     const S = Math.sin;
-    const o = { cpu: 18 + 9 * S(t / 3) + 5 * S(t / 1.3), gpu: 8 + 3 * S(t / 5), ram: 52 + 2 * S(t / 40), cput: 49 + 3 * S(t / 7), gput: 41 + S(t / 9) };
+    // Working: the CPU never drops low enough for Mate to doze
+    const o = { cpu: 24 + 8 * S(t / 3) + 4 * S(t / 1.3), gpu: 8 + 3 * S(t / 5), ram: 52 + 2 * S(t / 40), cput: 49 + 3 * S(t / 7), gput: 41 + S(t / 9) };
     if (sc === 'idle') Object.assign(o, { cpu: 4 + 1.5 * S(t / 4), gpu: 2 + S(t / 6), ram: 31 + S(t / 50), cput: 38 + S(t / 9), gput: 33 + 0.5 * S(t / 11) });
     else if (sc === 'render') {                             // every core flat out; the CPU heats past its warning level
       const k = 1 - Math.exp(-t / 25);

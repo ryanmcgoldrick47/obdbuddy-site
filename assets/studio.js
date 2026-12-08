@@ -2186,6 +2186,8 @@
   }
   $('fName').value = face.name;
   buildLayouts(); buildPalettes(); buildSlots(); renderMine(); renderSounds(); renderCar(); renderAlerts(); buildPins(); markStop();
+  const startTab = new URLSearchParams(location.search).get('tab');   // studio.html?tab=desk: open on that tab
+  if (startTab && !gid && tabs.some((t) => t.id === 't-' + startTab)) showTab(startTab);
   // On phones the tabs stick right under the pod bar, whatever height its note gives it
   const liveBar = document.querySelector('.live');
   if (liveBar && window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--live-h', liveBar.offsetHeight + 'px')).observe(liveBar);
