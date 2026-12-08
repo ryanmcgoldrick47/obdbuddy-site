@@ -17,6 +17,17 @@
     ['Battery', ['volt']],
     ['Direction and slope', ['hdg', 'pitch', 'roll']]
   ];
+  // A desk face's values: the computer's, the pod's focus timer and what's playing. Every face can use the pod's clock.
+  const DESK_GROUPS = [
+    ['The computer', ['cpu', 'gpu', 'ram', 'cput', 'gput']],
+    ['Focus timer', ['focus', 'rounds']],
+    ['Now playing', ['song', 'artist', 'tpos', 'tin', 'tleft']]
+  ];
+  const CLOCK_GROUP = ['The pod’s clock', ['sec']];
+  const groupsOf = (f) => (f.desk ? DESK_GROUPS : GROUPS).concat([CLOCK_GROUP]);
+  const DESK_SLOTS = { hero: ['cpu', 'cput'], duo: ['cput', 'gput'], trio: ['cpu', 'cput', 'gput'], quad: ['cpu', 'gpu', 'cput', 'gput'], needle: ['cpu', 'cput'],
+    graph: ['cpu', 'cput'], tilt: ['cpu'], ball: ['cpu'], dial: ['cpu', 'gpu'], buddy: ['cput', 'gput'], launch: [] };
+  const slotsFor = (f) => (f.desk ? DESK_SLOTS : DEFAULT_SLOTS);
   const DEFAULT_SLOTS = { hero: ['spd', 'econ'], duo: ['ect', 'atf'], trio: ['atf', 'ect', 'boost'], quad: ['boost', 'egt', 'volt', 'lph'],
     needle: ['boost', 'egt'], graph: ['egt', 'soot'], tilt: ['spd'], ball: ['spd'], dial: ['spd', 'ect'], buddy: ['ect', 'atf'], launch: [] };
   const COMPASS = { ball: 1, dial: 1 };                       // layouts that show the heading from the pod's compass
@@ -120,6 +131,8 @@
 
   // ---------- The drive, the signals and the alerts ----------
   let drive = D.start('hwy');
+  let desk = D.desk.start('work');                           // the pod on a computer, for desk faces
+  const onDesk = () => !!face.desk;
   const launch = D.launch();
   let tick = 0, sig = {}, hist = {};
   const pins = {};                                            // values held by a Try slider
@@ -128,10 +141,11 @@
   let takeover = null, ack = false, soundOn = false;
 
   function signals() {
-    const s = Object.assign({}, drive.sig);
-    profile.pids.forEach((p, i) => {                           // a profile's own values wander about mid-range here
+    const s = Object.assign({}, onDesk() ? desk.sig : drive.sig), d = new Date();
+    if (!onDesk()) profile.pids.forEach((p, i) => {            // a profile's own values wander about mid-range here
       s[p.id] = p.min + (p.max - p.min) * (0.4 + 0.15 * Math.sin(drive.t / (6 + i * 1.7) + i));
     });
+    s.sec = d.getSeconds() + d.getMilliseconds() / 1000;      // the pod's clock
     if (liveOn) Object.assign(s, liveSig);
     Object.keys(pins).forEach((id) => { s[id] = pins[id]; });
     return s;
@@ -148,6 +162,7 @@
     const f = composed(face);
     let any = false;
     takeover = null;
+    if (onDesk()) return;                                     // the car's alerts sleep while the pod is on a desk
     Object.keys(profile.alerts).forEach((id) => {
       const a = profile.alerts[id], m = FACE.metric(f, id);
       if (!a.on || !m) { alertState[id] = 'ok'; return; }
@@ -175,7 +190,7 @@
     const n = $('nowNote'); n.textContent = text; n.className = 'now-note' + (kind ? ' ' + kind : '');
   }
   function stateLine() {
-    const f = composed(face), ids = uniq(Object.keys(profile.alerts).filter((id) => profile.alerts[id].on).concat(idsShown(face)));
+    const f = composed(face), ids = onDesk() ? idsShown(face) : uniq(Object.keys(profile.alerts).filter((id) => profile.alerts[id].on).concat(idsShown(face)));
     let worst = null, rank = { ok: 0, cold: 1, warn: 2, alarm: 3 };
     ids.forEach((id) => {
       const m = FACE.metric(f, id);
@@ -183,7 +198,7 @@
       const st = FACE.stateOf(m, sig[id]);
       if (!worst || rank[st] > rank[worst.st]) worst = { id: id, st: st, m: m };
     });
-    const where = liveOn ? 'Live from your pod' : D.stops[drive.scen].name;
+    const where = liveOn ? 'Live from your pod' : onDesk() ? D.desk.stops[desk.scen].name + ' at the desk' : D.stops[drive.scen].name;
     if (!worst || worst.st === 'ok') return [where + '. Everything in its normal band.', ''];
     const val = FACE.format(worst.m, sig[worst.id]) + (worst.m.unit ? ' ' + worst.m.unit : '');
     if (worst.st === 'cold') return [where + '. ' + worst.m.name + ' is still cold, ' + val + '.', ''];
@@ -211,36 +226,51 @@
   $('quiet').addEventListener('click', () => { ack = true; paint(); });
   $('soundOn').addEventListener('change', (e) => { soundOn = e.target.checked; if (soundOn) D.sounds.context(); });
 
-  // The drive's stops
-  Object.keys(D.stops).forEach((id) => {
-    const b = h('button', { type: 'button', 'data-stop': id, onclick: () => { drive = D.start(id); hist = {}; Object.keys(alertState).forEach((k) => delete alertState[k]); ack = false; markStop(); tickOnce(); } },
-      [h('span', { class: 'dot' }), D.stops[id].name]);
-    $('trip').append(h('li', null, [b]));
-  });
+  // The stops: where the test drive is, or what the computer is doing for a desk face
+  let mode = null;
+  function syncMode() {
+    const m = onDesk() ? 'desk' : 'car';
+    if (m === mode) return;
+    mode = m;
+    hist = {};
+    const stops = m === 'desk' ? D.desk.stops : D.stops, ol = $('trip');
+    ol.textContent = '';
+    ol.setAttribute('aria-label', m === 'desk' ? 'What the computer is doing' : 'Where the test drive is');
+    Object.keys(stops).forEach((id) => ol.append(h('li', null, [h('button', { type: 'button', 'data-stop': id, onclick: () => goStop(id) }, [h('span', { class: 'dot' }), stops[id].name])])));
+    $('tryNote').textContent = m === 'desk' ? 'Drag a value to see the face change. It stays there until you let it follow the desk again.'
+      : 'Drag a value past its levels to see the face change and hear its alert. It stays there until you let it follow the drive again.';
+    document.querySelectorAll('#edAdd [data-t="shift"], #edAdd [data-t="timer"]').forEach((b) => { b.hidden = m === 'desk'; });   // nothing to time on a desk
+    document.querySelectorAll('#fFor button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.for === m)));
+  }
+  function goStop(id) {
+    if (onDesk()) desk = D.desk.start(id); else drive = D.start(id);
+    hist = {}; Object.keys(alertState).forEach((k) => delete alertState[k]); ack = false; markStop(); tickOnce();
+  }
   function markStop() {
-    const isL = face.template === 'launch';
+    syncMode();
+    const isL = face.template === 'launch', cur = onDesk() ? desk.scen : drive.scen;
     document.querySelectorAll('#trip button').forEach((b) => {
       b.disabled = isL;
-      if (b.dataset.stop === drive.scen && !isL) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+      if (b.dataset.stop === cur && !isL) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     });
     $('tripNote').hidden = !isL;
   }
 
   // Try values: a slider for each value on the face and each value the pod watches
   function buildPins() {
-    const box = $('pins'), ids = face.template === 'launch' ? [] : uniq(idsShown(face).concat(Object.keys(profile.alerts).filter((id) => profile.alerts[id].on)))
+    const box = $('pins'), ids = face.template === 'launch' ? [] : uniq(idsShown(face).concat(onDesk() ? [] : Object.keys(profile.alerts).filter((id) => profile.alerts[id].on)))
       .filter((id) => !timed(face) || (id !== 'spd' && id !== 'rpm'));
     Object.keys(pins).forEach((id) => { if (ids.indexOf(id) < 0) delete pins[id]; });
     box.textContent = '';
-    if (!ids.length) { box.append(h('p', { text: 'Launch runs on its own, so there’s nothing to hold here.' })); return; }
+    if (!ids.length) { box.append(h('p', { text: face.template === 'launch' ? 'Launch runs on its own, so there’s nothing to hold here.' : 'This face shows no values to hold.' })); return; }
     ids.forEach((id) => {
       const m = metric(id);
-      if (!m || m.kind === 'state') return;
+      if (!m || m.kind === 'state' || m.kind === 'text') return;
       const span = m.max - m.min, step = m.dp ? Math.pow(10, -m.dp) : span > 1000 ? 10 : 1;
       const out = h('output', { id: 'pinOut-' + id });
       const r = h('input', { type: 'range', id: 'pin-' + id, min: m.min, max: m.max, step: step, value: sig[id] != null ? sig[id] : m.min,
         oninput: (e) => { pins[id] = +e.target.value; row.classList.add('pinned'); follow.hidden = false; tickOnce(true); } });
-      const follow = h('button', { type: 'button', class: 'follow', hidden: !(id in pins), text: 'Follow the drive', onclick: () => { delete pins[id]; row.classList.remove('pinned'); follow.hidden = true; tickOnce(true); } });
+      const follow = h('button', { type: 'button', class: 'follow', hidden: !(id in pins), text: onDesk() ? 'Follow the desk' : 'Follow the drive', onclick: () => { delete pins[id]; row.classList.remove('pinned'); follow.hidden = true; tickOnce(true); } });
       const row = h('div', { class: 'pin' + (id in pins ? ' pinned' : '') }, [h('label', { for: 'pin-' + id, text: m.name }), out, r, follow]);
       box.append(row);
     });
@@ -257,7 +287,7 @@
   }
 
   function tickOnce(noAdvance) {
-    if (!noAdvance && face.template !== 'launch' && !liveOn) drive = D.advance(drive);
+    if (!noAdvance && face.template !== 'launch' && !liveOn) { drive = D.advance(drive); desk = D.desk.advance(desk); }
     tick++;
     sig = signals();
     pushHist(sig);
@@ -278,6 +308,7 @@
       if (on && focus) t.focus();
     });
     if (name === 'gallery') loadGallery();
+    if (name === 'desk') renderDesk();
     if (name === 'alerts') renderAlerts();
     if (name === 'face') paintDesign();
   }
@@ -300,9 +331,12 @@
       Object.keys(t).forEach((k) => { (out[k] = out[k] || []).push(t[k] + Math.sin(i / 5 + k.length) * (t[k] * 0.02)); });
     }
     out.soot = Array.from({ length: 120 }, (_, i) => 48 - i * 0.04);
+    for (let i = 0; i < 120; i++) { const t = D.desk.target('work', i * 0.5); Object.keys(t).forEach((k) => { (out[k] = out[k] || []).push(t[k]); }); }
     return out;
   })();
-  function sampleSig() {
+  const DESK_SAMPLE = () => Object.assign(D.desk.target('work', 12), D.desk.clock(0), { cpu: 34, gpu: 71, ram: 48, cput: 52, gput: 47, sec: 37 });
+  function sampleSig(f) {
+    if (f && f.desk) return DESK_SAMPLE();
     const s = D.target('hwy', 12, 0);
     s.soot = 46; s.regen = 0; s.econ = s.lph / s.spd * 100; s.trip = 132.4;
     profile.pids.forEach((p) => { s[p.id] = p.min + (p.max - p.min) * 0.45; });
@@ -312,7 +346,7 @@
   function thumb(el, f) {
     const c = composed(f);
     el.innerHTML = f.template === 'launch' ? FACE.render(c, LAUNCH_SAMPLE, null, 0, { still: true })
-      : FACE.render(c, timed(f) ? Object.assign(sampleSig(), LAUNCH_SAMPLE) : sampleSig(), SAMPLE_HIST, 3, { still: true });
+      : FACE.render(c, timed(f) ? Object.assign(sampleSig(f), LAUNCH_SAMPLE) : sampleSig(f), SAMPLE_HIST, 3, { still: true });
   }
 
   // ---------- Face: layouts, colours, values ----------
@@ -320,13 +354,13 @@
   function buildLayouts() {
     const g = $('tplGrid');
     g.textContent = '';
-    Object.keys(TPL).filter((id) => id !== 'custom').concat('blank').forEach((id) => {
+    Object.keys(TPL).filter((id) => id !== 'custom' && !(id === 'launch' && onDesk())).concat('blank').forEach((id) => {
       const t = id === 'blank' ? { name: 'Blank', about: 'Start from nothing' } : TPL[id], fc = h('span', { class: 'face', 'aria-hidden': 'true' });
       const inp = h('input', { type: 'radio', name: 'tpl', value: id, checked: face.template === id, onchange: () => startFrom(id) });
       g.append(h('label', { class: 'opt' }, [inp, fc, h('span', { class: 'name', text: t.name }), h('span', { class: 'about', text: t.about })]));
       thumb(fc, id === 'blank' ? { name: 'Blank', template: 'custom', palette: face.palette, cols: face.cols, bg: face.bg,
         els: [{ t: 'line', x: 203, x2: 263, w: 6 }, { t: 'line', x: 233, y: 203, x2: 233, y2: 263, w: 6 }] }
-        : { name: t.name, template: id, palette: face.palette, cols: face.cols, bg: face.bg, slots: DEFAULT_SLOTS[id], shift: 6000 });
+        : { name: t.name, template: id, palette: face.palette, cols: face.cols, bg: face.bg, slots: slotsFor(face)[id], shift: 6000, desk: face.desk });
     });
   }
   function buildPalettes() {
@@ -408,7 +442,7 @@
     remember();
     if (id === 'blank') face = Object.assign({}, face, { template: 'custom', els: [], slots: [] });
     else {
-      const n = TPL[id].slots.length, def = DEFAULT_SLOTS[id] || [], pool = (face.slots || []).filter((x) => { const m = metric(x); return m && !m.kind; });
+      const n = TPL[id].slots.length, def = slotsFor(face)[id] || [], pool = (face.slots || []).filter((x) => { const m = metric(x); return m && !m.kind; });
       const slots = [];
       for (let i = 0; i < n; i++) slots.push(pool[i] || def[i] || null);
       face = Object.assign({}, face, { template: id, slots: slots });
@@ -423,12 +457,12 @@
   function valueOptions(sel, current, optional) {
     sel.textContent = '';
     if (optional) sel.append(h('option', { value: '', text: 'Nothing' }));
-    GROUPS.forEach((g) => {
+    groupsOf(face).forEach((g) => {
       const og = h('optgroup', { label: g[0] });
       g[1].forEach((id) => og.append(h('option', { value: id, text: CAT[id].name + (CAT[id].unit ? ' (' + CAT[id].unit + ')' : '') })));
       sel.append(og);
     });
-    if (profile.pids.length) {
+    if (profile.pids.length && !onDesk()) {
       const og = h('optgroup', { label: 'From ' + profile.name });
       profile.pids.forEach((p) => og.append(h('option', { value: p.id, text: p.name + (p.unit ? ' (' + p.unit + ')' : '') })));
       sel.append(og);
@@ -480,6 +514,19 @@
   }
   $('fName').addEventListener('input', (e) => { face.name = e.target.value.slice(0, 24) || 'My face'; saveFace(); $('nowFace').textContent = face.name; });
   $('fName').addEventListener('blur', (e) => { e.target.value = face.name; });
+  // A layout takes the values that place has; a design keeps its parts, and Values swaps them
+  function setDesk(on) {
+    if (!!face.desk === on) return;
+    if (on && face.template === 'launch') { say('Launch needs a car. Start from another layout first.', 'bad'); return; }
+    remember();
+    if (on) face.desk = true; else delete face.desk;
+    if (!isCustom()) { const def = slotsFor(face)[face.template] || []; face.slots = (face.slots || []).map((id, i) => def[i] || id); }
+    layoutDirty = true;
+    commit();
+    const away = isCustom() && els().some((e) => (e.id && CAT[e.id] && groupsOf(face).every((g) => g[1].indexOf(e.id) < 0)));
+    say((on ? 'This face now shows on a desk.' : 'This face now shows in the car.') + (away ? ' Swap its values in Values below.' : ''), '', { label: 'Undo', fn: undo });
+  }
+  document.querySelectorAll('#fFor button').forEach((b) => b.addEventListener('click', () => setDesk(b.dataset.for === 'desk')));
   function launchField(key, el) {
     el.addEventListener('change', () => {
       remember();
@@ -654,7 +701,7 @@
 
   // Undo keeps whole designs, the layout with them (colours have their own Undo); edits to one setting within a
   // moment count as one step
-  const snapshot = () => JSON.stringify({ template: face.template, slots: face.slots || [], els: isCustom() ? els() : null, shift: face.shift || null, lightsFrom: face.lightsFrom || null });
+  const snapshot = () => JSON.stringify({ template: face.template, slots: face.slots || [], els: isCustom() ? els() : null, shift: face.shift || null, lightsFrom: face.lightsFrom || null, desk: !!face.desk });
   function remember(key) {
     const now = Date.now();
     if (key && key === lastKey && now - lastAt < 1500) { lastAt = now; return; }
@@ -677,6 +724,7 @@
     if (o.els) face.els = o.els; else delete face.els;
     if (o.shift) face.shift = o.shift; else delete face.shift;
     if (o.lightsFrom) face.lightsFrom = o.lightsFrom; else delete face.lightsFrom;
+    if (o.desk) face.desk = true; else delete face.desk;
     lastKey = ''; layoutDirty = true; viewKey = '';
     commit();
   }
@@ -1023,7 +1071,7 @@
   $('dzLayers').addEventListener('keydown', keys);
 
   // ----- Adding, copying, ordering, aligning and removing parts -----
-  const firstValues = () => { const ids = (face.slots || []).filter((id) => { const m = metric(id); return m && !m.kind; }); return ids.length ? ids : ['spd', 'rpm']; };
+  const firstValues = () => { const ids = (face.slots || []).filter((id) => { const m = metric(id); return m && !m.kind; }); return ids.length ? ids : onDesk() ? ['cpu', 'gpu'] : ['spd', 'rpm']; };
   function addPart(t) {
     if (vels().length >= F.MAX_ELS) { say('A face holds up to ' + F.MAX_ELS + ' parts.', 'bad'); return; }
     edit();
@@ -1122,7 +1170,7 @@
   // The toolbar
   ADD.forEach((grp) => {
     const row = h('div', { class: 'ed-addrow' });
-    grp[1].forEach((t) => row.append(h('button', { type: 'button', onclick: () => addPart(t) }, [glyph(t), h('span', { text: PART[t] })])));
+    grp[1].forEach((t) => row.append(h('button', { type: 'button', 'data-t': t, onclick: () => addPart(t) }, [glyph(t), h('span', { text: PART[t] })])));
     $('edAdd').append(h('div', { class: 'ed-addgrp', role: 'group', 'aria-label': grp[0] }, [h('h4', { text: grp[0] }), row]));
   });
   ALIGNS.forEach((x) => $('edAlign').append(h('button', { type: 'button', 'data-need': x[2], title: x[1], 'aria-label': x[1], onclick: () => { alignParts(x[0]); closeMenus(); } }, [glyph(null, UI[x[0]])])));
@@ -1411,7 +1459,7 @@
       const fc = h('span', { class: 'face', 'aria-hidden': 'true' });
       thumb(fc, x.face);
       ul.append(h('li', { class: 'card' + (x.id === currentId ? ' current' : '') }, [fc, h('span', { class: 'name', text: x.face.name }),
-        h('span', { class: 'about', text: TPL[x.face.template].name + (x.id === currentId ? ', open now' : '') }),
+        h('span', { class: 'about', text: TPL[x.face.template].name + (x.face.desk ? ', for the desk' : '') + (x.id === currentId ? ', open now' : '') }),
         h('span', { class: 'acts' }, [
           h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + x.face.name, onclick: () => { loadFace(x.face, x.id); say('Opened “' + x.face.name + '”.'); } }),
           h('button', { type: 'button', class: 'btn', text: 'Remove', 'aria-label': 'Remove ' + x.face.name, onclick: () => removeMine(x.id) })
@@ -1839,11 +1887,17 @@
   // ---------- Gallery: faces from owners (the shared gallery), yours, and ours ----------
   let galleryLoaded = false, built = [], galFilter = 'all', galSort = 'new', galNext = null, galReq = 0;
   const shared = [];                                          // faces from owners shown so far: [{ id, likes, opens, face }]
+  let builtReq = null;
+  function loadBuilt() {
+    if (!builtReq) builtReq = fetch('faces/index.json', { cache: 'no-cache' }).then((r) => r.json()).then((j) => { built = j.faces.map((x) => ({ file: x.file, face: F.cleanFace(x.face) })); })
+      .catch((e) => { builtReq = null; throw e; });
+    return builtReq;
+  }
   async function loadGallery() {
     if (galleryLoaded) return;
     galleryLoaded = true;
     if (!built.length) {
-      try { const r = await fetch('faces/index.json', { cache: 'no-cache' }); built = (await r.json()).faces.map((x) => ({ file: x.file, face: F.cleanFace(x.face) })); }
+      try { await loadBuilt(); }
       catch (e) { $('galBuilt').textContent = 'Our faces couldn’t load. Check the connection and open the tab again.'; }
     }
     renderGallery();
@@ -1966,9 +2020,27 @@
         onclick: () => { galFilter = t; Array.from(chips.children).forEach((b, i) => b.setAttribute('aria-pressed', String(i === 0 ? t === 'all' : Object.keys(TPL)[i - 1] === t))); filterGallery(); loadShared(true); } })));
     }
     const a = $('galBuilt'); a.textContent = '';
-    built.forEach((x) => a.append(galCard(x.face, [h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + x.face.name, onclick: openFace(x.face) })])));
+    built.filter((x) => !x.face.desk).forEach((x) => a.append(galCard(x.face, [h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + x.face.name, onclick: openFace(x.face) })])));
     filterGallery();
   }
+  // The Desk tab: our desk faces, and a blank one to start from
+  async function renderDesk() {
+    const ul = $('deskBuilt');
+    if (!built.length) {
+      try { await loadBuilt(); } catch (e) { ul.textContent = 'The desk faces couldn’t load. Check the connection and open the tab again.'; return; }
+    }
+    ul.textContent = '';
+    built.filter((x) => x.face.desk).forEach((x) => ul.append(galCard(x.face, [h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + x.face.name, onclick: openFace(x.face) })])));
+    const mineDesk = mine.filter((x) => x.face.desk), um = $('deskMine');
+    um.textContent = '';
+    $('deskMineHead').hidden = um.hidden = !mineDesk.length;
+    mineDesk.forEach((x) => um.append(galCard(x.face, [h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + x.face.name, onclick: () => { loadFace(x.face, x.id); showTab('face', true); say('Opened “' + x.face.name + '”.'); } })])));
+  }
+  $('deskBlank').addEventListener('click', () => {
+    loadFace({ name: 'My desk face', template: 'custom', palette: face.palette, cols: face.cols, bg: face.bg, desk: true, els: [] }, null);
+    showTab('face', true);
+    say('A blank desk face. Add parts from Add a part; its values come from the computer.');
+  });
   function filterGallery() { document.querySelectorAll('#galBuilt .card, #galMine .card').forEach((c) => { c.hidden = galFilter !== 'all' && c.dataset.tpl !== galFilter; }); }
 
   // ---------- The pod ----------
@@ -2051,7 +2123,8 @@
     if (!link) return;
     const x = podFaces[podActive], el = $('podFace');
     if (!x || !x.face) { el.textContent = ''; return; }
-    const s = mock && link.t instanceof P.MockTransport ? Object.assign({}, mock.drive.sig) : sig;
+    const carSig = mock && link.t instanceof P.MockTransport ? Object.assign({}, mock.drive.sig) : onDesk() ? Object.assign({}, drive.sig) : sig;
+    const s = x.face.desk ? (onDesk() ? sig : Object.assign({ sec: new Date().getSeconds() }, desk.sig)) : carSig;
     const now = performance.now();
     el.innerHTML = x.face.template === 'launch' ? FACE.render(composed(x.face), launch.sig(now), null, 0, { still: true })
       : FACE.render(composed(x.face), timed(x.face) ? Object.assign({}, s, launch.sig(now)) : s, hist, reduced ? 10 : tick);

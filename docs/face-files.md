@@ -39,6 +39,7 @@ Readers drop fields they don't know, cut text to its maximum length and clamp nu
 | `els` | list | A design only: its parts, up to 64. See [Designs](#designs) |
 | `about` | text | Optional, up to 80 characters |
 | `author` | text | Optional, up to 32 characters. Set when a face is published |
+| `desk` | `true` | Optional: a face for the desk, which the pod shows while it's plugged into a computer. It shows [the desk's values](#on-a-desk) |
 | `shift` | number | Launch, or a design with shift lights or a launch timer: the shift-light rpm, 2000 to 12000. Default 6000 |
 | `lightsFrom` | number | The same faces: where the lights start, 1000 to `shift − 200`. Default 55% of `shift` |
 | `metrics` | object | Only for the car's own values the face shows. See [The car's own values](#the-cars-own-values) |
@@ -89,6 +90,29 @@ Any car with a CAN OBD port gives these. The levels are the standard ones; a car
 | `hdg` | Heading | ° | 0 to 360 | | |
 
 Coolant and gearbox oil also show as cold below 60 °C and 40 °C. Pitch and roll come from the pod's own motion sensor and the heading from its compass, not the car. Launch keeps its own run time, 0 to 100 km/h, quarter-mile and trap speed values.
+
+Every face, in the car or on a desk, can also show `sec`, the seconds of the pod's own clock (0 to 60), for example as a ring of 60 lights.
+
+#### On a desk
+
+A desk face (`"desk": true`) shows the computer's values, the pod's focus timer and what the computer is playing, instead of the car's.
+
+| id | Name | Unit | Range | Warn | Alarm |
+| --- | --- | --- | --- | --- | --- |
+| `cpu` | CPU load | % | 0 to 100 | | |
+| `gpu` | GPU load | % | 0 to 100 | | |
+| `ram` | Memory in use | % | 0 to 100 | above 90 | |
+| `cput` | CPU temperature | °C | 30 to 100 | above 85 | above 95 |
+| `gput` | GPU temperature | °C | 30 to 100 | above 83 | above 92 |
+| `focus` | Focus time left | time | 0 to 25 minutes | | |
+| `rounds` | Focus rounds done | | 0 to 4 | | |
+| `song` | Song | words | | | |
+| `artist` | Artist | words | | | |
+| `tpos` | Track position | % | 0 to 100 | | |
+| `tin` | Track time played | time | 0 to 10 minutes | | |
+| `tleft` | Track time left | time | 0 to 10 minutes | | |
+
+A time is a number of seconds, written `m:ss` (`tleft` with a minus in front). Words show as they come, up to 32 characters; a number part showing them shrinks them to fit. Mate on a desk follows the computer: it dozes while the computer idles, concentrates when it's flat out, and sweats when a temperature passes its level.
 
 ### Designs
 
@@ -248,7 +272,7 @@ The part after `#` stays in the browser, so opening a link sends nothing to a se
 
 ## The faces that come with the site
 
-`faces/*.obdface` are the gallery's own faces, and `faces/index.json` lists them for the gallery tab:
+`faces/*.obdface` are our own faces, and `faces/index.json` lists them: the car's for the Gallery tab, and the desk faces (`"desk": true`) for the Desk tab:
 
 ```json
 { "version": 1, "faces": [{ "file": "tow.obdface", "face": { "name": "Tow", "template": "trio", "palette": "ink", "slots": ["atf", "ect", "boost"] } }] }

@@ -29,7 +29,23 @@
     lt:    { lab: 'TIME',    name: 'Run time',          unit: 's',     min: 0,   max: 60,   dp: 2 },
     l100:  { lab: '0–100',   name: '0 to 100 km/h',     unit: 's',     min: 0,   max: 30,   dp: 2 },
     lq:    { lab: '¼ MILE',  name: 'Quarter mile',      unit: 's',     min: 0,   max: 30,   dp: 2 },
-    trap:  { lab: 'TRAP',    name: 'Trap speed',        unit: 'km/h',  min: 0,   max: 300,  dp: 0 }
+    trap:  { lab: 'TRAP',    name: 'Trap speed',        unit: 'km/h',  min: 0,   max: 300,  dp: 0 },
+    // The pod's own clock
+    sec:   { lab: 'SEC',     name: 'Seconds',           unit: 's',     min: 0,   max: 60,   dp: 0 },
+    // On a desk: the computer's values, the pod's focus timer and what's playing. A 'time' value is seconds,
+    // written m:ss (neg puts a minus in front); a 'text' value is words.
+    cpu:   { lab: 'CPU',     name: 'CPU load',          unit: '%',     min: 0,   max: 100,  dp: 0 },
+    gpu:   { lab: 'GPU',     name: 'GPU load',          unit: '%',     min: 0,   max: 100,  dp: 0 },
+    ram:   { lab: 'RAM',     name: 'Memory in use',     unit: '%',     min: 0,   max: 100,  dp: 0, w: 90 },
+    cput:  { lab: 'CPU',     name: 'CPU temperature',   unit: '°C',    min: 30,  max: 100,  dp: 0, w: 85, a: 95 },
+    gput:  { lab: 'GPU',     name: 'GPU temperature',   unit: '°C',    min: 30,  max: 100,  dp: 0, w: 83, a: 92 },
+    focus: { lab: 'FOCUS',   name: 'Focus time left',   unit: '',      min: 0,   max: 1500, dp: 0, kind: 'time' },
+    rounds:{ lab: 'ROUNDS',  name: 'Focus rounds done', unit: '',      min: 0,   max: 4,    dp: 0 },
+    song:  { lab: 'SONG',    name: 'Song',              unit: '',      min: 0,   max: 1,    dp: 0, kind: 'text' },
+    artist:{ lab: 'ARTIST',  name: 'Artist',            unit: '',      min: 0,   max: 1,    dp: 0, kind: 'text' },
+    tpos:  { lab: 'TRACK',   name: 'Track position',    unit: '%',     min: 0,   max: 100,  dp: 0 },
+    tin:   { lab: 'PLAYED',  name: 'Track time played', unit: '',      min: 0,   max: 600,  dp: 0, kind: 'time' },
+    tleft: { lab: 'LEFT',    name: 'Track time left',   unit: '',      min: 0,   max: 600,  dp: 0, kind: 'time', neg: true }
   };
 
   const PAL = {
@@ -119,10 +135,13 @@
     colOf(st, pal, base) { return st === 'alarm' ? pal.alarm : st === 'warn' ? pal.warn : st === 'cold' ? pal.cold : base; },
     frac(m, v) { if (m.kind === 'state') return v ? 1 : 0; if (v == null || isNaN(v)) return 0; return Math.max(0, Math.min(1, (v - m.min) / (m.max - m.min))); },
     trimNum(v) { return String(Math.round(v * 100) / 100).replace('-', '−'); },
-    fmtN(m, v) { if (Math.abs(v) >= 1000) return this.trimNum(v / 1000) + 'k'; return m.dp ? this.trimNum(Math.round(v * 10) / 10) : String(Math.round(v)).replace('-', '−'); },
+    fmtN(m, v) { if (m.kind === 'time') return this.mmss(v); if (Math.abs(v) >= 1000) return this.trimNum(v / 1000) + 'k'; return m.dp ? this.trimNum(Math.round(v * 10) / 10) : String(Math.round(v)).replace('-', '−'); },
+    mmss(v) { const t = Math.max(0, Math.round(v)); return Math.floor(t / 60) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60); },
     fmt(id, m, v, sig) {
       if (m.kind === 'state') return v ? 'ON' : 'OFF';
+      if (m.kind === 'text') { const s = v == null ? '' : String(v).trim(); return !s ? '—' : s.length > 32 ? s.slice(0, 31).trim() + '…' : s; }
       if (m.kind === 'none' || v == null || isNaN(v)) return '—';
+      if (m.kind === 'time') return (m.neg && Math.round(v) > 0 ? '−' : '') + this.mmss(v);
       if (id === 'econ' && sig && sig.spd != null && sig.spd < 3) return '—';
       const s = m.dp ? v.toFixed(m.dp) : String(Math.round(v));
       return s === '-0' ? '0' : s.replace('-', '−');
@@ -318,11 +337,16 @@
       this.dial(ctx, ctx, R, 316, 212, (R.v || 0), 'rear', 1);
       if (sl(0)) this.inline(ctx, this.mv(ctx, sl(0)), 420, 28);
     },
-    // Mate's mood, from its two values and the whole car
+    // Mate's mood, from its two values and the whole car; on a desk (no car, the computer's values), from the computer
     mood(ctx, a, b) {
-      const s = ctx.sig, sts = [a.st, b.st].concat(['ect', 'atf', 'egt', 'volt', 'roll', 'pitch'].map((id) => this.stateOf(this.def(ctx.face, id), s[id])));
+      const s = ctx.sig, desk = s.spd == null && s.rpm == null && (s.cpu != null || s.gpu != null || s.cput != null);
+      const sts = [a.st, b.st].concat((desk ? ['cput', 'gput', 'ram'] : ['ect', 'atf', 'egt', 'volt', 'roll', 'pitch']).map((id) => this.stateOf(this.def(ctx.face, id), s[id])));
       if (sts.indexOf('alarm') >= 0) return 'alarm';
       if (sts.indexOf('warn') >= 0) return 'hot';
+      if (desk) {                                 // flat out: focused; barely ticking over: dozing
+        const load = Math.max(s.cpu || 0, s.gpu || 0);
+        return load > 85 ? 'push' : load < 10 ? 'idle' : 'happy';
+      }
       if (s.ect != null && s.ect < 50) return 'cold';
       if (s.regen) return 'cook';
       if ((s.boost || 0) > 100) return 'push';
@@ -597,7 +621,10 @@
       if (hd) s = this.hdgTxt(ctx, hd);
       else s = x.txt + (g('deg') && x.m.unit && x.m.unit.charAt(0) === '°' ? '°' : '') + (g('u') && x.m.unit ? ' ' + x.m.unit : '');
       if (g('pre')) s = x.m.lab + '  ' + s;
-      if (g('fit')) o.fs = this.fitFs(x.txt, o.fs);
+      if (g('fit')) {                             // words shrink only once they'd run past about 300 units; times count their digits
+        if (x.m.kind === 'text') o.fs = Math.max(Math.round(o.fs / 2), Math.min(o.fs, Math.round(300 / (s.length * (o.ff === FC ? 0.45 : 0.55)))));
+        else o.fs = this.fitFs(x.m.kind === 'time' ? x.txt.replace(/[:−]/g, '') : x.txt, o.fs);
+      }
       o.c = this.shade(ctx, g, x);
       this.T(L, g('x'), g('y'), s, o);
     },

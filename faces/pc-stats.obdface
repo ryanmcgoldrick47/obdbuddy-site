@@ -1,0 +1,117 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "PC stats",
+    "template": "custom",
+    "palette": "ink",
+    "slots": [
+      "cpu",
+      "gpu",
+      "ram",
+      "cput"
+    ],
+    "about": "CPU, GPU and memory at a glance, and how hot the CPU is",
+    "author": "OBDbuddy",
+    "desk": true,
+    "els": [
+      {
+        "t": "arc",
+        "id": "cpu",
+        "r": 204,
+        "z": false
+      },
+      {
+        "t": "arc",
+        "id": "gpu",
+        "r": 180,
+        "z": false,
+        "c": "cold"
+      },
+      {
+        "t": "arc",
+        "id": "ram",
+        "r": 156,
+        "z": false,
+        "c": "go"
+      },
+      {
+        "t": "label",
+        "id": "cpu",
+        "x": 160,
+        "y": 190,
+        "fs": 22,
+        "fw": 500,
+        "a": "start",
+        "c": "acc"
+      },
+      {
+        "t": "value",
+        "id": "cpu",
+        "x": 306,
+        "y": 194,
+        "fs": 46,
+        "a": "end",
+        "u": true,
+        "fit": false
+      },
+      {
+        "t": "label",
+        "id": "gpu",
+        "x": 160,
+        "y": 244,
+        "fs": 22,
+        "fw": 500,
+        "a": "start",
+        "c": "cold"
+      },
+      {
+        "t": "value",
+        "id": "gpu",
+        "x": 306,
+        "y": 248,
+        "fs": 46,
+        "a": "end",
+        "u": true,
+        "fit": false
+      },
+      {
+        "t": "label",
+        "id": "ram",
+        "x": 160,
+        "y": 298,
+        "fs": 22,
+        "fw": 500,
+        "a": "start",
+        "c": "go"
+      },
+      {
+        "t": "value",
+        "id": "ram",
+        "x": 306,
+        "y": 302,
+        "fs": 46,
+        "a": "end",
+        "u": true,
+        "fit": false
+      },
+      {
+        "t": "icon",
+        "id": "cput",
+        "x": 212,
+        "y": 396,
+        "s": 28
+      },
+      {
+        "t": "value",
+        "id": "cput",
+        "x": 228,
+        "y": 408,
+        "fs": 32,
+        "a": "start",
+        "fit": false,
+        "deg": true
+      }
+    ]
+  }
+}

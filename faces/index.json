@@ -253,6 +253,375 @@
         "about": "Exhaust temperature, last minute",
         "author": "OBDbuddy"
       }
+    },
+    {
+      "file": "desk-mate.obdface",
+      "face": {
+        "name": "Desk Mate",
+        "template": "buddy",
+        "palette": "ink",
+        "slots": [
+          "cput",
+          "gput"
+        ],
+        "about": "Mate on your desk, its eyes on the CPU and GPU temperatures",
+        "author": "OBDbuddy",
+        "desk": true
+      }
+    },
+    {
+      "file": "desk-clock.obdface",
+      "face": {
+        "name": "Desk clock",
+        "template": "custom",
+        "palette": "ink",
+        "slots": [
+          "sec"
+        ],
+        "about": "The time and the date, the seconds lit round the edge",
+        "author": "OBDbuddy",
+        "desk": true,
+        "els": [
+          {
+            "t": "ticks",
+            "l": 10,
+            "n": 60,
+            "maj": 5,
+            "ml": 20,
+            "a0": -90,
+            "sw": 360,
+            "c": "#55524E",
+            "mc": "dim"
+          },
+          {
+            "t": "arc",
+            "id": "sec",
+            "r": 207,
+            "w": 10,
+            "a0": -90,
+            "sw": 360,
+            "tr": false,
+            "z": false,
+            "cap": "butt",
+            "seg": 60
+          },
+          {
+            "t": "clock",
+            "y": 274,
+            "fs": 150
+          },
+          {
+            "t": "clock",
+            "fmt": "date",
+            "y": 328,
+            "fs": 24,
+            "fw": 500,
+            "ff": "b",
+            "ls": 4,
+            "c": "dim"
+          }
+        ]
+      }
+    },
+    {
+      "file": "focus.obdface",
+      "face": {
+        "name": "Focus",
+        "template": "custom",
+        "palette": "ink",
+        "slots": [
+          "focus",
+          "rounds"
+        ],
+        "about": "A 25-minute focus timer, and the rounds you’ve done",
+        "author": "OBDbuddy",
+        "desk": true,
+        "els": [
+          {
+            "t": "arc",
+            "id": "focus",
+            "r": 194,
+            "w": 24,
+            "a0": -90,
+            "sw": 360,
+            "z": false
+          },
+          {
+            "t": "text",
+            "s": "FOCUS",
+            "y": 168,
+            "fs": 22,
+            "fw": 500,
+            "ls": 6,
+            "c": "dim"
+          },
+          {
+            "t": "value",
+            "id": "focus",
+            "y": 270,
+            "fs": 120,
+            "fit": false,
+            "al": false
+          },
+          {
+            "t": "bar",
+            "id": "rounds",
+            "y": 318,
+            "l": 96,
+            "w": 10,
+            "z": false,
+            "seg": 4,
+            "gap": 12
+          }
+        ]
+      }
+    },
+    {
+      "file": "pc-stats.obdface",
+      "face": {
+        "name": "PC stats",
+        "template": "custom",
+        "palette": "ink",
+        "slots": [
+          "cpu",
+          "gpu",
+          "ram",
+          "cput"
+        ],
+        "about": "CPU, GPU and memory at a glance, and how hot the CPU is",
+        "author": "OBDbuddy",
+        "desk": true,
+        "els": [
+          {
+            "t": "arc",
+            "id": "cpu",
+            "r": 204,
+            "z": false
+          },
+          {
+            "t": "arc",
+            "id": "gpu",
+            "r": 180,
+            "z": false,
+            "c": "cold"
+          },
+          {
+            "t": "arc",
+            "id": "ram",
+            "r": 156,
+            "z": false,
+            "c": "go"
+          },
+          {
+            "t": "label",
+            "id": "cpu",
+            "x": 160,
+            "y": 190,
+            "fs": 22,
+            "fw": 500,
+            "a": "start",
+            "c": "acc"
+          },
+          {
+            "t": "value",
+            "id": "cpu",
+            "x": 306,
+            "y": 194,
+            "fs": 46,
+            "a": "end",
+            "u": true,
+            "fit": false
+          },
+          {
+            "t": "label",
+            "id": "gpu",
+            "x": 160,
+            "y": 244,
+            "fs": 22,
+            "fw": 500,
+            "a": "start",
+            "c": "cold"
+          },
+          {
+            "t": "value",
+            "id": "gpu",
+            "x": 306,
+            "y": 248,
+            "fs": 46,
+            "a": "end",
+            "u": true,
+            "fit": false
+          },
+          {
+            "t": "label",
+            "id": "ram",
+            "x": 160,
+            "y": 298,
+            "fs": 22,
+            "fw": 500,
+            "a": "start",
+            "c": "go"
+          },
+          {
+            "t": "value",
+            "id": "ram",
+            "x": 306,
+            "y": 302,
+            "fs": 46,
+            "a": "end",
+            "u": true,
+            "fit": false
+          },
+          {
+            "t": "icon",
+            "id": "cput",
+            "x": 212,
+            "y": 396,
+            "s": 28
+          },
+          {
+            "t": "value",
+            "id": "cput",
+            "x": 228,
+            "y": 408,
+            "fs": 32,
+            "a": "start",
+            "fit": false,
+            "deg": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "now-playing.obdface",
+      "face": {
+        "name": "Now playing",
+        "template": "custom",
+        "palette": "ink",
+        "slots": [
+          "song",
+          "artist",
+          "tpos",
+          "tin",
+          "tleft"
+        ],
+        "about": "What your computer is playing, and how far in",
+        "author": "OBDbuddy",
+        "desk": true,
+        "els": [
+          {
+            "t": "rect",
+            "y": 160,
+            "wd": 150,
+            "ht": 150,
+            "rr": 16,
+            "c": "#2F6A6E"
+          },
+          {
+            "t": "circle",
+            "y": 152,
+            "r": 34,
+            "c": "acc"
+          },
+          {
+            "t": "rect",
+            "y": 211,
+            "wd": 150,
+            "ht": 48,
+            "rr": 16,
+            "c": "#173B40"
+          },
+          {
+            "t": "rect",
+            "y": 199,
+            "wd": 150,
+            "ht": 24,
+            "rr": 0,
+            "c": "#173B40"
+          },
+          {
+            "t": "line",
+            "x": 203,
+            "y": 200,
+            "x2": 263,
+            "y2": 200,
+            "w": 4,
+            "c": "acc",
+            "o": 0.8
+          },
+          {
+            "t": "line",
+            "x": 213,
+            "y": 212,
+            "x2": 253,
+            "y2": 212,
+            "w": 4,
+            "c": "acc",
+            "o": 0.6
+          },
+          {
+            "t": "line",
+            "x": 223,
+            "y": 224,
+            "x2": 243,
+            "y2": 224,
+            "w": 4,
+            "c": "acc",
+            "o": 0.4
+          },
+          {
+            "t": "value",
+            "id": "song",
+            "y": 290,
+            "fs": 32,
+            "ff": "b"
+          },
+          {
+            "t": "value",
+            "id": "artist",
+            "y": 322,
+            "fs": 22,
+            "fw": 500,
+            "ff": "b",
+            "ls": 1,
+            "c": "dim"
+          },
+          {
+            "t": "bar",
+            "id": "tpos",
+            "y": 354,
+            "l": 220,
+            "w": 6,
+            "z": false
+          },
+          {
+            "t": "value",
+            "id": "tin",
+            "x": 123,
+            "y": 384,
+            "fs": 18,
+            "fw": 500,
+            "ff": "b",
+            "a": "start",
+            "fit": false,
+            "ls": 1,
+            "c": "dim"
+          },
+          {
+            "t": "value",
+            "id": "tleft",
+            "x": 343,
+            "y": 384,
+            "fs": 18,
+            "fw": 500,
+            "ff": "b",
+            "a": "end",
+            "fit": false,
+            "ls": 1,
+            "c": "dim"
+          }
+        ]
+      }
     }
   ]
 }

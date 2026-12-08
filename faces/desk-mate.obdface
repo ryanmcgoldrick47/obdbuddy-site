@@ -1,0 +1,16 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Desk Mate",
+    "template": "buddy",
+    "palette": "ink",
+    "slots": [
+      "cput",
+      "gput"
+    ],
+    "about": "Mate on your desk, its eyes on the CPU and GPU temperatures",
+    "author": "OBDbuddy",
+    "desk": true
+  }
+}

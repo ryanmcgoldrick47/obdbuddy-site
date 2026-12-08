@@ -122,6 +122,7 @@
     };
     const about = str(o.about, 80); if (about) f.about = about;
     const author = str(o.author, 32); if (author) f.author = author;
+    if (o.desk === true) f.desk = true;                  // a face for the desk: the pod shows it while it's plugged into a computer
     if (template === 'custom') {                         // the values it shows are the ones its parts use
       f.els = (Array.isArray(o.els) ? o.els : []).slice(0, MAX_ELS).map(cleanEl).filter(Boolean);
       f.slots = slotsOf(f.els);

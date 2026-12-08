@@ -1,6 +1,7 @@
 /* OBDbuddy drive model, shared by the site and Face Studio:
    the simulated drive (six stops), the Launch run at the drag strip, and the alert sounds made in the browser.
-   window.OBDDrive = { stops, start(stop), advance(state), launch(), sounds: { names, labels, play(name), context() } } */
+   window.OBDDrive = { stops, start(stop), advance(state), launch(), desk: { stops, start, advance, target, clock },
+     sounds: { names, labels, play(name), context() } } */
 (function (root) {
   'use strict';
 
@@ -123,6 +124,50 @@
     return { reset: reset, sig: sig };
   }
 
+  // ---------- The desk: the pod plugged into a computer, for desk faces ----------
+  // The computer's load and temperatures move like the drive's values (on the same twice-speed clock); the focus
+  // timer and the music run on real time, and carry on when the computer changes what it's doing.
+  const DESK_STOPS = { idle: { name: 'Idle' }, work: { name: 'Working' }, render: { name: 'Rendering' }, game: { name: 'Gaming' } };
+  const SONGS = [['Quiet Engine', 'Mara Vell', 260], ['Saltbush Static', 'The Low Range', 214], ['Copper Hours', 'Juno Park', 247], ['Night Freight', 'Otto Lane', 302]];
+  const FOCUS = 1500;                                       // a 25-minute focus round
+  function deskTarget(sc, t) {
+    const S = Math.sin;
+    const o = { cpu: 18 + 9 * S(t / 3) + 5 * S(t / 1.3), gpu: 8 + 3 * S(t / 5), ram: 52 + 2 * S(t / 40), cput: 49 + 3 * S(t / 7), gput: 41 + S(t / 9) };
+    if (sc === 'idle') Object.assign(o, { cpu: 4 + 1.5 * S(t / 4), gpu: 2 + S(t / 6), ram: 31 + S(t / 50), cput: 38 + S(t / 9), gput: 33 + 0.5 * S(t / 11) });
+    else if (sc === 'render') {                             // every core flat out; the CPU heats past its warning level
+      const k = 1 - Math.exp(-t / 25);
+      Object.assign(o, { cpu: 96 + 2.5 * S(t / 2), gpu: 55 + 12 * S(t / 4), ram: 74 + 3 * S(t / 15), cput: 60 + 31 * k + 1.5 * S(t / 3), gput: 58 + 10 * k + S(t / 5) });
+    } else if (sc === 'game') {                             // the graphics card does the work and warms up
+      const k = 1 - Math.exp(-t / 30);
+      Object.assign(o, { cpu: 44 + 9 * S(t / 2.5), gpu: 95 + 3 * S(t / 1.8), ram: 63 + 2 * S(t / 20), cput: 58 + 12 * k + 2 * S(t / 4), gput: 55 + 30 * k + S(t / 3) });
+    }
+    return o;
+  }
+  const DESK_AMP = { cpu: 3, gpu: 2, ram: 0.2, cput: 0.4, gput: 0.3 };
+  // The focus timer and the music, s seconds into the session: a round starts at 18:24 left, two rounds done
+  function deskClock(s) {
+    const into = s + 396, rounds = (Math.floor(into / FOCUS) + 2) % 5;
+    let p = (s + 102) % SONGS.reduce((a, x) => a + x[2], 0), i = 0;
+    while (p >= SONGS[i][2]) { p -= SONGS[i][2]; i++; }
+    const len = SONGS[i][2];
+    return { focus: FOCUS - into % FOCUS, rounds: rounds, song: SONGS[i][0], artist: SONGS[i][1], tin: p, tleft: len - p, tpos: p / len * 100 };
+  }
+  const nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+  let deskT0 = null;
+  function deskStart(sc) {
+    sc = DESK_STOPS[sc] ? sc : 'work';
+    if (deskT0 == null) deskT0 = nowS();
+    return { scen: sc, t: 0, tick: 0, sig: Object.assign(deskTarget(sc, 0), deskClock(nowS() - deskT0)) };
+  }
+  function deskAdvance(s) {
+    const t = s.t + 0.5, tg = deskTarget(s.scen, t), sig = {};
+    Object.keys(tg).forEach((k) => {
+      const pv = s.sig[k], b = pv == null ? tg[k] : pv + (tg[k] - pv) * 0.3;
+      sig[k] = Math.max(0, Math.min(100, b + (DESK_AMP[k] ? (Math.random() - 0.5) * DESK_AMP[k] : 0)));
+    });
+    return { scen: s.scen, t: t, tick: s.tick + 1, sig: Object.assign(sig, deskClock(nowS() - deskT0)) };
+  }
+
   // ---------- Alert sounds: all six are made here in the browser; nothing is downloaded ----------
   let audio = null, master = null, noiseBuf = null;
   function env(g, at, peak, attack, end, held) {
@@ -207,6 +252,7 @@
 
   root.OBDDrive = {
     stops: STOPS, start: start, advance: advance, target: target, launch: launch,
+    desk: { stops: DESK_STOPS, start: deskStart, advance: deskAdvance, target: deskTarget, clock: deskClock },
     sounds: { names: Object.keys(SOUNDS), labels: LABELS, play: play, context: context }
   };
 })(window);

@@ -1,0 +1,132 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Now playing",
+    "template": "custom",
+    "palette": "ink",
+    "slots": [
+      "song",
+      "artist",
+      "tpos",
+      "tin",
+      "tleft"
+    ],
+    "about": "What your computer is playing, and how far in",
+    "author": "OBDbuddy",
+    "desk": true,
+    "els": [
+      {
+        "t": "rect",
+        "y": 160,
+        "wd": 150,
+        "ht": 150,
+        "rr": 16,
+        "c": "#2F6A6E"
+      },
+      {
+        "t": "circle",
+        "y": 152,
+        "r": 34,
+        "c": "acc"
+      },
+      {
+        "t": "rect",
+        "y": 211,
+        "wd": 150,
+        "ht": 48,
+        "rr": 16,
+        "c": "#173B40"
+      },
+      {
+        "t": "rect",
+        "y": 199,
+        "wd": 150,
+        "ht": 24,
+        "rr": 0,
+        "c": "#173B40"
+      },
+      {
+        "t": "line",
+        "x": 203,
+        "y": 200,
+        "x2": 263,
+        "y2": 200,
+        "w": 4,
+        "c": "acc",
+        "o": 0.8
+      },
+      {
+        "t": "line",
+        "x": 213,
+        "y": 212,
+        "x2": 253,
+        "y2": 212,
+        "w": 4,
+        "c": "acc",
+        "o": 0.6
+      },
+      {
+        "t": "line",
+        "x": 223,
+        "y": 224,
+        "x2": 243,
+        "y2": 224,
+        "w": 4,
+        "c": "acc",
+        "o": 0.4
+      },
+      {
+        "t": "value",
+        "id": "song",
+        "y": 290,
+        "fs": 32,
+        "ff": "b"
+      },
+      {
+        "t": "value",
+        "id": "artist",
+        "y": 322,
+        "fs": 22,
+        "fw": 500,
+        "ff": "b",
+        "ls": 1,
+        "c": "dim"
+      },
+      {
+        "t": "bar",
+        "id": "tpos",
+        "y": 354,
+        "l": 220,
+        "w": 6,
+        "z": false
+      },
+      {
+        "t": "value",
+        "id": "tin",
+        "x": 123,
+        "y": 384,
+        "fs": 18,
+        "fw": 500,
+        "ff": "b",
+        "a": "start",
+        "fit": false,
+        "ls": 1,
+        "c": "dim"
+      },
+      {
+        "t": "value",
+        "id": "tleft",
+        "x": 343,
+        "y": 384,
+        "fs": 18,
+        "fw": 500,
+        "ff": "b",
+        "a": "end",
+        "fit": false,
+        "ls": 1,
+        "c": "dim"
+      }
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "format": "obdface",
+  "version": 1,
+  "face": {
+    "name": "Focus",
+    "template": "custom",
+    "palette": "ink",
+    "slots": [
+      "focus",
+      "rounds"
+    ],
+    "about": "A 25-minute focus timer, and the rounds you’ve done",
+    "author": "OBDbuddy",
+    "desk": true,
+    "els": [
+      {
+        "t": "arc",
+        "id": "focus",
+        "r": 194,
+        "w": 24,
+        "a0": -90,
+        "sw": 360,
+        "z": false
+      },
+      {
+        "t": "text",
+        "s": "FOCUS",
+        "y": 168,
+        "fs": 22,
+        "fw": 500,
+        "ls": 6,
+        "c": "dim"
+      },
+      {
+        "t": "value",
+        "id": "focus",
+        "y": 270,
+        "fs": 120,
+        "fit": false,
+        "al": false
+      },
+      {
+        "t": "bar",
+        "id": "rounds",
+        "y": 318,
+        "l": 96,
+        "w": 10,
+        "z": false,
+        "seg": 4,
+        "gap": 12
+      }
+    ]
+  }
+}
