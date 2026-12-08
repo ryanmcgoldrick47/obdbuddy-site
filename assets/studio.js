@@ -1320,7 +1320,10 @@
   }
   // When a part shows: always, or only while a value is on, off, warning or in alarm (a REGEN badge, a cold warning)
   function showsFields(e, idx) {
-    const w = get(e, 'when') || 'always', box = h('div', { class: 'ed-shows wide' }), own = !!(spec(e).id && e.id);
+    // With several parts picked, a setting they don't share shows as Mixed until it's set for all of them
+    const all = idx.map((i) => vels()[i]), many = all.length > 1, same = (k, d) => uniq(all.map((x) => String(get(x, k) || d)));
+    const whens = same('when', 'always'), w = whens.length === 1 ? whens[0] : '', box = h('div', { class: 'ed-shows wide' });
+    const own = all.every((x) => !!(spec(x).id && x.id));
     const whenSel = h('select', { id: 'dz-when', onchange: (ev) => {
       const v = ev.target.value;
       edit();
@@ -1332,15 +1335,19 @@
       });
       commit();
     } });
+    if (!w) whenSel.append(h('option', { value: '', text: 'Mixed', selected: true, disabled: true }));
     ENUM.when.forEach((o) => whenSel.append(h('option', { value: o[0], text: o[1], selected: o[0] === w })));
     box.append(h('label', { class: 'dz-e' }, [h('span', { text: 'Shows' }), whenSel]));
-    if (w !== 'always') {
-      const menu = h('select', { id: 'dz-wid', onchange: (ev) => setMany(idx, 'wid', ev.target.value || null) });
-      valueOptions(menu, get(e, 'wid') || '', own);
-      if (own) menu.options[0].text = 'Its own value, ' + nameOf(e.id);
+    if (w && w !== 'always') {
+      const wids = same('wid', ''), menu = h('select', { id: 'dz-wid', onchange: (ev) => setMany(idx, 'wid', ev.target.value || null) });
+      valueOptions(menu, wids.length === 1 ? wids[0] : '', own);
+      if (own) menu.options[0].text = many ? 'Each part’s own value' : 'Its own value, ' + nameOf(e.id);
+      if (wids.length > 1) { menu.prepend(h('option', { value: '', text: 'Mixed', disabled: true })); menu.selectedIndex = 0; }
       box.append(h('label', { class: 'dz-e' }, [h('span', { text: 'The value' }), menu]));
     }
-    box.append(h('label', { class: 'dz-k' }, [h('input', { type: 'checkbox', id: 'dz-bl', checked: !!get(e, 'bl'), onchange: (ev) => setMany(idx, 'bl', ev.target.checked || null) }), 'Blinks']));
+    const bls = same('bl', ''), blink = h('input', { type: 'checkbox', id: 'dz-bl', checked: bls.length === 1 && bls[0] === 'true', onchange: (ev) => setMany(idx, 'bl', ev.target.checked || null) });
+    blink.indeterminate = bls.length > 1;
+    box.append(h('label', { class: 'dz-k' }, [blink, 'Blinks']));
     return h('div', { class: 'ed-sec' }, [h('h4', { text: 'When it shows' }), box]);
   }
   function buildInspector() {
@@ -1374,7 +1381,9 @@
       const cs = uniq(withC.map((i) => String(get(a[i], 'c')))), v = cs.length === 1 ? cs[0] : null;
       grid.append(colourField('c', v, 'Colour' + (withC.length < idx.length ? ', for the ' + withC.length + ' that have one' : ''), (x, live) => setMany(withC, 'c', x, live)));
     }
-    grid.append(numField(first, 'o', 'Opacity', (x, live) => setMany(idx, 'o', x, live)));
+    const op = numField(first, 'o', 'Opacity', (x, live) => setMany(idx, 'o', x, live));
+    if (uniq(idx.map((i) => get(a[i], 'o'))).length > 1) { const n = op.querySelector('input[type=number]'); n.value = ''; n.placeholder = 'Mixed'; }
+    grid.append(op);
     box.append(row, grid, showsFields(first, idx));
     const flags = h('div', { class: 'dz-tools' }, [
       h('button', { type: 'button', class: 'btn', text: idx.every((i) => a[i].lk) ? 'Unlock them' : 'Lock them', onclick: () => { const on = !idx.every((i) => a[i].lk); edit(); idx.forEach((i) => { if (on) els()[i].lk = true; else delete els()[i].lk; }); commit(); } }),
