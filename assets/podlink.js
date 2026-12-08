@@ -68,7 +68,7 @@
 
   class MockTransport {                                         // wires the client to a MockPod in this page
     constructor(pod) { this.pod = pod; }
-    get label() { return 'Simulated pod'; }
+    get label() { return 'Virtual pod'; }
     async open(onLine, onClose) { this.onClose = onClose; this.pod.attach((line) => setTimeout(() => onLine(line), 8 + Math.random() * 30)); }
     async write(line) { setTimeout(() => this.pod.receive(line), 8 + Math.random() * 30); }
     async close() { this.pod.detach(); if (this.onClose) this.onClose(); }
@@ -181,7 +181,7 @@
       const F = root.OBDFile;
       try {
         switch (m.op) {
-          case 'hello': return ok({ v: PROTOCOL, model: 'OBDbuddy', fw: '0.1.0-sim', name: 'Simulated pod', slots: this.slots, store: { used: this.used(), size: this.store }, active: this.active, car: { proto: 'ISO 15765-4 CAN 11/500 (simulated)' } });
+          case 'hello': return ok({ v: PROTOCOL, model: 'OBDbuddy', fw: '1.0', name: 'Virtual pod', slots: this.slots, store: { used: this.used(), size: this.store }, active: this.active, car: { proto: 'Test drive' } });
           case 'status': return ok({ store: { used: this.used(), size: this.store }, active: this.active, faces: this.faces.length, slots: this.slots });
           case 'faces': return ok({ faces: this.faces.map((f, i) => ({ slot: i, name: f.name, template: f.template, size: JSON.stringify(f).length })), active: this.active });
           case 'face.get': return this.faces[m.slot] ? ok({ face: this.faces[m.slot] }) : no('slot', 'There’s no face in that slot.');

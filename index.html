@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OBDbuddy: real car data, with a face</title>
-<meta name="description" content="A small round pod for your dash. It reads your car through the OBD port and shows speed, temperatures, boost, gearbox oil and DPF as faces you choose, with the slope and heading from its own sensors.">
+<meta name="description" content="A smart gauge for your dash. OBDbuddy reads your car through the OBD port and shows speed, temperatures, boost, gearbox oil and DPF as faces you choose, with slope and heading from its own sensors.">
 <link rel="canonical" href="https://obdbuddy.app/">
 <meta name="theme-color" content="#EAE7E1">
 <meta name="color-scheme" content="only light">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="OBDbuddy">
 <meta property="og:title" content="OBDbuddy: real car data, with a face">
-<meta property="og:description" content="A small round pod for your dash that shows what your car is doing as faces you choose.">
+<meta property="og:description" content="A smart gauge for your dash that turns what your car is doing into faces you choose.">
 <meta property="og:url" content="https://obdbuddy.app/">
 <meta property="og:image" content="https://obdbuddy.app/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -206,7 +206,7 @@ footer a { color: inherit; }
     <svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#19191B"/><path d="M5.3 20.6 A11 11 0 0 1 9.5 5.5" fill="none" stroke="#FF6A1A" stroke-width="2.6" stroke-linecap="round"/><circle cx="11" cy="14" r="3.6" fill="#F2F0EB"/><circle cx="19.5" cy="14" r="3.6" fill="#F2F0EB"/><circle cx="11.6" cy="14.6" r="1.6" fill="#19191B"/><circle cx="20.1" cy="14.6" r="1.6" fill="#19191B"/></svg>
     OBDbuddy
   </a>
-  <p class="status">In development in Australia</p>
+  <p class="status">Designed in Australia</p>
 </header>
 
 <main class="drive">
@@ -240,21 +240,21 @@ footer a { color: inherit; }
     <section class="chapter first" id="cold" data-scen="cold" aria-labelledby="h-cold">
       <p class="when"><b>6:04</b> Cold start</p>
       <h1 id="h-cold">Real car data,<br> with a face.</h1>
-      <p class="lede">OBDbuddy is a small round pod for your dash. It plugs into your car’s OBD port, reads what the engine and gearbox are doing, and shows it as faces you choose.</p>
-      <p class="hint">Scroll for one drive, from a cold start to camp. The pod <span class="d">on the right</span><span class="m">at the top</span> is live, and its buttons work.</p>
+      <p class="lede">OBDbuddy is a smart gauge for your dash. It plugs into your car’s OBD port and turns what the engine and gearbox are doing into faces you choose.</p>
+      <p class="hint">Scroll to take it on a drive, from a cold start to camp. The pod <span class="d">on the right</span><span class="m">at the top</span> is live: try its buttons.</p>
     </section>
 
     <section class="chapter" id="hwy" data-scen="hwy" aria-labelledby="h-hwy">
       <p class="when"><b>6:40</b> Highway</p>
       <h2 id="h-hwy">Pick a face, or make your own</h2>
-      <p>Start from a layout: one big number, two or three dials, four values, a needle, a graph, the slope, a compass, Mate or Launch. Or start from a blank face in Face Studio and place every number, dial, needle, light and line yourself, in your own colours.</p>
-      <p>Choose the values and alert levels, and the pod shows them.</p>
+      <p>Start from a layout: one big number, two or three dials, four values, a needle, a graph, the slope, a compass, Mate or Launch. Or open a blank face in Face Studio and place every number, dial, needle, light and line yourself, in your own colours.</p>
+      <p>Pick the values and alert levels, and the pod does the rest.</p>
       <p>Launch fills its shift lights as the revs climb and flashes them red at your shift point. It times 0–100 km/h and the quarter mile from a standing start, for track days and the drag strip.</p>
-      <p>A face is a small file, so you can share one like a watch face and load faces other owners have made for the same car.</p>
+      <p>Share your faces like watch faces, and pick up new ones from other owners in the Face Studio gallery.</p>
       <ul class="faces" id="faceList" aria-label="Faces to try on the pod"></ul>
       <figure class="clip">
         <video src="assets/faces.mp4" poster="assets/faces-poster.webp" width="720" height="900" muted loop playsinline preload="none" aria-label="The pod on its mount showing its faces one after another: speed, a boost needle, gearbox oil, two dials, four values, pitch and roll, a DPF graph and Mate, then a Launch run from 0 to 100 km/h"></video>
-        <figcaption>The nine faces, ending with a Launch run, rendered from the pod’s CAD.</figcaption>
+        <figcaption>Nine faces, finishing with a Launch run from 0 to 100 km/h.</figcaption>
       </figure>
     </section>
 
@@ -263,7 +263,7 @@ footer a { color: inherit; }
       <h2 id="h-tow">It speaks up</h2>
       <p>Set a limit for any value. Past it, the pod sounds an alert and the face hands over to that value until it settles.</p>
       <p>On this long climb with a van behind, the gearbox oil passes its warning level, then its alarm, and cools again over the crest.</p>
-      <p>Each alert can have its own sound. Choose one from the library, from a polite chime to an air horn, or upload a clip of your own and trim it to the bit you want. Try some:</p>
+      <p>Each alert can have its own sound. Choose one from the library, from a polite chime to an air horn, or upload a clip of your own and trim it to the bit you want. Have a listen:</p>
       <div class="tones" role="group" aria-label="Alert sounds to try">
         <button type="button" data-tone="chime" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8 h3 l4 -3.5 v11 l-4 -3.5 h-3 Z" fill="currentColor"/><path d="M13 7 q2 3 0 6 M15.5 5 q3.6 5 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Chime</button>
         <button type="button" data-tone="beeps" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8 h3 l4 -3.5 v11 l-4 -3.5 h-3 Z" fill="currentColor"/><path d="M13 7 q2 3 0 6 M15.5 5 q3.6 5 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Beeps</button>
@@ -277,16 +277,16 @@ footer a { color: inherit; }
     <section class="chapter" id="regen" data-scen="regen" aria-labelledby="h-regen">
       <p class="when"><b>7:50</b> DPF regen</p>
       <h2 id="h-regen">Values your dash doesn’t show</h2>
-      <p>Gearbox oil temperature, soot in the diesel particulate filter and when it burns off, 4WD and diff locks: most cars know these but keep them to themselves. Each one is read with a PID, a code that asks the car for that value, and the codes differ from car to car.</p>
-      <p>Make a profile for your car with the PIDs you know, add the faces that use them, and share it. Load a profile someone has made for the same car, and its values and faces are ready to use.</p>
-      <p>Speed, revs, temperatures, boost and battery voltage work on any car with a CAN OBD port, no profile needed.</p>
+      <p>Gearbox oil temperature, soot in the diesel particulate filter and when it burns off, 4WD and diff locks: most cars know these but keep them to themselves. OBDbuddy reads them with PIDs, the codes that ask your car for each one.</p>
+      <p>A car profile puts those PIDs together with the faces that use them. Load one made for your car and it’s ready to go, or build your own and share it with other owners.</p>
+      <p>Speed, revs, temperatures, boost and battery voltage work straight out of the box on any car with a CAN OBD port.</p>
     </section>
 
     <section class="chapter" id="crawl" data-scen="crawl" aria-labelledby="h-crawl">
       <p class="when"><b>8:30</b> Low range</p>
       <h2 id="h-crawl">It feels the slope</h2>
       <p>The pod has its own motion sensor and compass. Trail shows pitch and roll on a rocky climb. The compass faces show your heading, as a ball floating in a dome or a ring that turns as you do, and other faces can show cornering g.</p>
-      <p>Faces that need your position or altitude borrow them from your phone over Bluetooth. The pod asks you to connect the phone when a face needs it.</p>
+      <p>Faces that show your position or altitude borrow them from your phone’s GPS over Bluetooth.</p>
     </section>
 
     <section class="chapter" id="park" data-scen="park" aria-labelledby="h-park">
@@ -308,22 +308,22 @@ footer a { color: inherit; }
       </figure>
       <figure class="still">
         <img src="assets/back.webp?v=20261208" alt="The back of the pod: three buttons in an arc, the OBDbuddy name, a speaker grille, DESIGNED IN AUSTRALIA around the rim either side of the USB-C socket, the RCM mark and the plastic code PA12, with the orange release key in the mount below" width="1200" height="1200" loading="lazy" decoding="async">
-        <figcaption>The back, rendered from the CAD. The lettering and marks are debossed into the housing.</figcaption>
+        <figcaption>The lettering is set into the housing itself, so it won’t wear off.</figcaption>
       </figure>
       <figure class="clip wide">
         <video src="assets/build.mp4" poster="assets/build-poster.webp" width="1200" height="800" muted loop playsinline preload="none" aria-label="The pod coming apart along its axis and going back together: the cover glass, the display, three screws, the round main board and the three buttons, out of the housing and back in"></video>
-        <figcaption>How it goes together, all from the front: the buttons, the round board on three screws, the display, then the cover glass.</figcaption>
+        <figcaption>Built up from the front: the buttons, the round main board, the display, then the cover glass.</figcaption>
       </figure>
-      <p>To take it inside, press the tab behind the pod and slide it towards you. The mount stays on the dash at your angle. Take the pod in for updates, backups and the summer heat.</p>
+      <p>The pod slides off its mount in a second and comes inside with you, out of the summer heat and out of sight. The mount stays on the dash, set at your angle.</p>
       <figure class="clip wide">
         <video src="assets/mount.mp4" poster="assets/mount-poster.webp" width="1200" height="800" muted loop playsinline preload="none" aria-label="The back of the pod on its dash mount: the orange tab behind it is pressed down, the pod slides off towards the driver, leaving the mount’s rail and latch on the dash, then slides back on and clicks into place"></video>
         <figcaption><ol class="steps"><li>Press the orange tab behind the pod.</li><li>Slide the pod towards you.</li></ol></figcaption>
       </figure>
       <h3>Or in a gauge pod</h3>
-      <p>Already running gauge pods? At 52 mm, OBDbuddy drops into a pod’s cup like any other gauge, held at the rim by a slip-on ring, and a wider ring fits 60 mm pods. Its back is then out of reach, so you change faces from the phone app, or with a small Bluetooth button remote on the steering wheel.</p>
+      <p>Already running gauge pods? At 52 mm, OBDbuddy drops into a standard gauge cup, held at the rim by a slip-on ring, and a wider ring fits 60 mm pods. Change faces from the phone app, or from a small Bluetooth remote on the steering wheel.</p>
       <figure class="clip wide">
         <video src="assets/gauge.mp4" poster="assets/gauge-poster.webp" width="1200" height="800" muted loop playsinline preload="none" aria-label="The slip-on ring goes onto the front of the pod, then the pod slides into a 52 mm gauge pod’s cup until the ring’s lip rests on the rim, and comes back out"></video>
-        <figcaption>The ring slips on at the front, and its lip rests on the cup’s rim. The gauge pod shown is a generic one.</figcaption>
+        <figcaption>The ring slips on at the front and seats on the cup’s rim.</figcaption>
       </figure>
     </section>
   </div>
@@ -332,17 +332,15 @@ footer a { color: inherit; }
 <div class="after">
   <section aria-labelledby="h-studio">
     <h2 id="h-studio">Set it up from your browser</h2>
-    <p>Face Studio works in any browser, on iPhone and iPad too. Design faces, try them on a simulated drive and share them. Nothing to install, and no account.</p>
-    <p>To send faces to your pod, use Chrome or Edge on a computer or an Android phone, over USB or Bluetooth. Browsers on iPhone and iPad can’t connect to Bluetooth or USB devices, so an iPhone app will do that part later.</p>
-    <p>It only listens: OBDbuddy reads from the car and never writes to it.</p>
+    <p>Design faces in Face Studio, test-drive them on the pod and share them. It runs in any browser, on iPhone and iPad too, with nothing to install and no account.</p>
+    <p>Send faces to your pod over USB or Bluetooth from Chrome or Edge on a computer or an Android phone, or with the OBDbuddy app on iPhone.</p>
+    <p>Read-only by design: OBDbuddy listens to your car and never writes to it.</p>
     <a class="go" href="studio.html">Open Face Studio</a>
   </section>
   <section aria-labelledby="h-status">
-    <h2 id="h-status">Where it’s at</h2>
-    <p>OBDbuddy is in development in Australia. Prototypes come first, then a small first run.</p>
-    <form class="signup" id="signup" aria-labelledby="h-signup" novalidate>
-      <h3 id="h-signup">Hear when it’s ready</h3>
-      <p>Leave your email and we’ll tell you when the first run opens. Add your car if you like: it helps us choose which cars to support first.</p>
+    <h2 id="h-status">Get in early</h2>
+    <p>OBDbuddy launches with a small first run. Join the list and you’ll hear the moment orders open.</p>
+    <form class="signup" id="signup" aria-labelledby="h-status" novalidate>
       <div class="field">
         <label for="su-email">Email</label>
         <input id="su-email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" required>
@@ -352,9 +350,9 @@ footer a { color: inherit; }
         <input id="su-car" name="car" type="text" maxlength="80" placeholder="Make, model and year" autocomplete="off">
       </div>
       <div class="vh" aria-hidden="true"><label for="su-web">Leave this empty</label><input id="su-web" name="website" type="text" tabindex="-1" autocomplete="off"></div>
-      <button class="go" type="submit">Sign up</button>
+      <button class="go" type="submit">Join the list</button>
       <p class="su-status" role="status" aria-live="polite"></p>
-      <p class="fine">We’ll only email you about OBDbuddy, and every email has a link to stop them. To come off the list any time, email hello@obdbuddy.app.</p>
+      <p class="fine">Only OBDbuddy news, and every email has a link to unsubscribe. To come off the list any time, email hello@obdbuddy.app.</p>
     </form>
     <p>Questions or ideas? Email <a href="mailto:hello@obdbuddy.app">hello@obdbuddy.app</a>.</p>
   </section>
@@ -368,7 +366,7 @@ footer a { color: inherit; }
 <script src="assets/obdfile.js?v=20261208b"></script>
 <script src="assets/face.js?v=20261208b"></script>
 <script src="assets/drive.js?v=20261208b"></script>
-<script src="assets/site.js?v=20261208e"></script>
+<script src="assets/site.js?v=20261208f"></script>
 <script src="assets/spin.js?v=20261207c"></script>
 </body>
 </html>

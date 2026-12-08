@@ -48,7 +48,7 @@ button, input, select { font: inherit; color: inherit; }
 .mark { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--condensed); font-weight: 600; font-size: 1.6rem; color: var(--ink); }
 .mark svg { width: 28px; height: 28px; display: block; }
 .top h1 { font-size: 1.6rem; font-weight: 500; color: var(--muted); padding-left: 18px; border-left: 1px solid var(--rule); line-height: 1; }
-.proto { margin-left: auto; font-size: 0.9rem; color: var(--muted); max-width: 26rem; text-align: right; line-height: 1.35; }
+.tagline { margin-left: auto; font-size: 0.9rem; color: var(--muted); max-width: 26rem; text-align: right; line-height: 1.35; }
 
 /* Two columns: the live pod (sticky) and the desk */
 .studio { max-width: 1320px; margin: 0 auto; padding: 0 32px 64px; display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); column-gap: 56px; align-items: start; }
@@ -308,7 +308,7 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
 @media (max-width: 960px) {
   .top { padding: 0 20px; height: 60px; }
   .top h1 { font-size: 1.3rem; padding-left: 12px; }
-  .proto { display: none; }
+  .tagline { display: none; }
   .studio { grid-template-columns: minmax(0, 1fr); padding: 0 20px 48px; }
   .side { display: contents; }
   .live { position: sticky; top: 0; z-index: 5; flex-direction: row; gap: 14px; padding: 10px 0; background: var(--paper); border-bottom: 1px solid var(--rule); }
@@ -338,7 +338,7 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
     OBDbuddy
   </a>
   <h1>Face Studio</h1>
-  <p class="proto">An early version. The pod here is simulated until yours arrives.</p>
+  <p class="tagline">Design faces, test-drive them and send them to your pod.</p>
 </header>
 
 <main class="studio">
@@ -356,7 +356,7 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
     </section>
     <div class="drivebox">
       <button type="button" class="quiet" id="quiet" hidden>Quiet this alert</button>
-      <ol class="trip" id="trip" aria-label="Where the simulated drive is"></ol>
+      <ol class="trip" id="trip" aria-label="Where the test drive is"></ol>
       <p class="tripnote" id="tripNote" hidden>Launch runs its own standing start, so the drive pauses.</p>
       <p class="livebadge" id="liveBadge" hidden>Showing live data from your pod</p>
       <label class="switch"><input type="checkbox" id="soundOn"> Play alert sounds</label>
@@ -578,7 +578,7 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
         <div class="actions">
           <button type="button" class="btn primary" id="cUsb">Connect over USB</button>
           <button type="button" class="btn" id="cBle">Connect over Bluetooth</button>
-          <button type="button" class="btn" id="cSim">Try a simulated pod</button>
+          <button type="button" class="btn" id="cSim">Try the virtual pod</button>
         </div>
         <p class="hint" id="podSupport"></p>
       </div>
@@ -589,7 +589,7 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
           <div class="hw" id="podHw" hidden>
             <button type="button" data-b="back" aria-label="The pod’s back button: previous face"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 L6.5 10 L12.5 16" fill="none" stroke="#C9C9D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <button type="button" data-b="fwd" aria-label="The pod’s forward button: next face"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4 L13.5 10 L7.5 16" fill="none" stroke="#C9C9D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-            <span>The simulated pod’s buttons</span>
+            <span>The virtual pod’s buttons</span>
           </div>
         </div>
         <div class="actions">
@@ -608,7 +608,7 @@ input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1.5px solid
 <script src="assets/face.js?v=20261208b"></script>
 <script src="assets/drive.js?v=20261208b"></script>
 <script src="assets/obdfile.js?v=20261208b"></script>
-<script src="assets/podlink.js?v=20261208"></script>
-<script src="assets/studio.js?v=20261208c"></script>
+<script src="assets/podlink.js?v=20261208b"></script>
+<script src="assets/studio.js?v=20261208d"></script>
 </body>
 </html>

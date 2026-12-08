@@ -172,7 +172,7 @@
       const st = FACE.stateOf(m, sig[id]);
       if (!worst || rank[st] > rank[worst.st]) worst = { id: id, st: st, m: m };
     });
-    const where = liveOn ? 'Live from your pod' : D.stops[drive.scen].name + ', simulated';
+    const where = liveOn ? 'Live from your pod' : D.stops[drive.scen].name;
     if (!worst || worst.st === 'ok') return [where + '. Everything in its normal band.', ''];
     const val = FACE.format(worst.m, sig[worst.id]) + (worst.m.unit ? ' ' + worst.m.unit : '');
     if (worst.st === 'cold') return [where + '. ' + worst.m.name + ' is still cold, ' + val + '.', ''];
@@ -1448,7 +1448,7 @@
       add.forEach((x) => ul.append(galCard(x.face, [
         h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': 'Open ' + x.face.name, onclick: openFace(x.face, x.id) }), likeButton(x), reportButton(x)])));
       note.hidden = shared.length > 0;
-      note.textContent = galFilter === 'all' ? 'No faces from owners yet. Publish one from the Face tab and everyone sees it here.' : 'No ' + TPL[galFilter].name + ' faces from owners yet.';
+      note.textContent = galFilter === 'all' ? 'Be the first: publish a face from the Face tab and it shows here for everyone.' : 'No ' + TPL[galFilter].name + ' faces from owners yet.';
       more.hidden = !galNext;
     } catch (err) {
       if (my !== galReq) return;
@@ -1522,7 +1522,7 @@
   const serialOK = P.SerialTransport.available(), bleOK = P.BleTransport.available();
   $('cUsb').disabled = !serialOK; $('cBle').disabled = !bleOK;
   $('podSupport').textContent = serialOK && bleOK ? 'Nothing to install: the browser asks which pod to connect to.'
-    : (!serialOK ? 'USB needs Chrome or Edge on a computer. ' : '') + (!bleOK ? 'Bluetooth needs Chrome or Edge on a computer or an Android phone. ' : '') + 'The simulated pod works anywhere.';
+    : (!serialOK ? 'USB needs Chrome or Edge on a computer. ' : '') + (!bleOK ? 'Bluetooth needs Chrome or Edge on a computer or an Android phone. ' : '') + 'The virtual pod works anywhere.';
   async function connect(kind) {
     let t;
     if (kind === 'usb') t = new P.SerialTransport();
@@ -1602,7 +1602,7 @@
     el.setAttribute('aria-label', 'On the pod: ' + x.name);
   }
   async function sendFace() {
-    if (!link) { showTab('pod', true); say('Connect your pod first, or try the simulated pod.'); return; }
+    if (!link) { showTab('pod', true); say('Connect your pod first, or try the virtual pod.'); return; }
     const f = forFile(face);
     try {
       const r = await link.request('face.put', { slot: null, face: f });
@@ -1613,7 +1613,7 @@
   $('aSend').addEventListener('click', sendFace);
   $('pSendFace').addEventListener('click', sendFace);
   async function sendProfile() {
-    if (!link) { showTab('pod', true); say('Connect your pod first, or try the simulated pod.'); return; }
+    if (!link) { showTab('pod', true); say('Connect your pod first, or try the virtual pod.'); return; }
     const ids = uniq([].concat.apply([], Object.keys(profile.alerts).map((k) => [profile.alerts[k].warn, profile.alerts[k].alarm])).filter((s) => /^my_/.test(s)));
     let n = 0;
     try {

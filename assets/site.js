@@ -16,7 +16,7 @@
     { name: 'DPF', template: 'graph', palette: 'ink', slots: ['egt', 'soot'], about: 'Exhaust temperature, last minute' },
     { name: 'Dash ball', template: 'ball', palette: 'ink', slots: [], about: 'A compass ball floating in a dome' },
     { name: 'Bearing', template: 'dial', palette: 'green', slots: ['spd', 'ect'], about: 'A compass ring, in classic green' },
-    { name: 'Overland', template: 'custom', palette: 'sand', slots: ['hdg', 'ect', 'atf', 'spd', 'regen'], about: 'Made in the designer, from scratch', els: [
+    { name: 'Overland', template: 'custom', palette: 'sand', slots: ['hdg', 'ect', 'atf', 'spd', 'regen'], about: 'Built from scratch in Face Studio', els: [
       { t: 'compass', c: 'dim' }, { t: 'arc', id: 'ect', r: 154, w: 9, a0: 160, sw: 70, tc: 'faint' }, { t: 'arc', id: 'atf', r: 154, w: 9, a0: 20, sw: -70, tc: 'faint' },
       { t: 'label', id: 'spd', y: 176, fs: 18, ls: 4 }, { t: 'value', id: 'spd', y: 262, fs: 110 }, { t: 'label', id: 'spd', what: 'unit', y: 296, fs: 20, fw: 500, ls: 0 },
       { t: 'label', id: 'ect', x: 168, y: 340, fs: 13, ls: 2 }, { t: 'value', id: 'ect', x: 168, y: 372, fs: 32, u: true, fit: false },
@@ -199,7 +199,7 @@
         const j = await r.json().catch(() => ({}));
         if (!r.ok) { say(j.error || OFFLINE, true); return; }
         signup.reset();
-        say('Signed up. We’ll email you when the first run opens.');
+        say('You’re on the list. We’ll email you when orders open.');
       } catch (err) {
         say(OFFLINE, true);
       } finally {
